@@ -9,21 +9,36 @@ int main()
 {
     SimulationConfig simulationConfig;
 
-    std::vector<CrossSectionPoint> crossSections;
-    if (!loadEndfMf3Table(simulationConfig.endfFilePath, simulationConfig.scatterMt, crossSections))
+    ReactionChannelMap channels;
+    if (!loadEndfMf3Channels(simulationConfig.endfFilePath,
+                             {simulationConfig.scatterMt, simulationConfig.captureMt},
+                             channels))
     {
         return 1;
     }
 
-    std::cout << "Loaded " << crossSections.size() << " points for MT=" << simulationConfig.scatterMt
-              << " (first E=" << crossSections.front().energyEv
-              << " eV, sigma=" << crossSections.front().crossSectionBarns << " b)\n";
+    const auto &scatterCrossSections = channels[simulationConfig.scatterMt];
+    const auto &captureCrossSections = channels[simulationConfig.captureMt];
+
+    if (scatterCrossSections.empty())
+    {
+        std::cerr << "Error: no cross section data loaded for scatter MT="
+                  << simulationConfig.scatterMt << "\n";
+        return 1;
+    }
+
+    std::cout << "Loaded " << scatterCrossSections.size()
+              << " points for scatter MT=" << simulationConfig.scatterMt
+              << " (first E=" << scatterCrossSections.front().energyEv
+              << " eV, sigma=" << scatterCrossSections.front().crossSectionBarns << " b)\n";
+    std::cout << "Loaded " << captureCrossSections.size()
+              << " points for capture MT=" << simulationConfig.captureMt << "\n";
 
     constexpr double mevToEv = 1.0e6;
     constexpr double barnsToCm2 = 1.0e-24;
 
     const double initialEnergyEv = simulationConfig.neutronEnergy * mevToEv;
-    const double initialSigmaBarns = interpolateSigmaBarns(crossSections, initialEnergyEv);
+    const double initialSigmaBarns = interpolateSigmaBarns(scatterCrossSections, initialEnergyEv);
     const double initialMacroscopicSigmaCmInv =
         simulationConfig.numberDensityCm3 * (initialSigmaBarns * barnsToCm2);
 
@@ -33,7 +48,7 @@ int main()
             : 0.0;
 
     std::cout << "At E=" << initialEnergyEv << " eV: sigma=" << initialSigmaBarns
-              << " b, initial Sigma_t=" << initialMacroscopicSigmaCmInv
+              << " b, initial Sigma_s=" << initialMacroscopicSigmaCmInv
               << " cm^-1, abs/total ratio=" << absToTotalRatio << "\n";
 
     std::random_device rd;
@@ -59,7 +74,7 @@ int main()
                                   direction,
                                   neutronEnergy,
                                   simulationConfig.slabThickness,
-                                  crossSections,
+                                  scatterCrossSections,
                                   simulationConfig.numberDensityCm3,
                                   absToTotalRatio,
                                   rng,

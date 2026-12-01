@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -9,8 +10,21 @@ struct CrossSectionPoint
     double crossSectionBarns = 0.0;
 };
 
-bool writeDepositProfileCsv(const std::string &filename, double slabThickness, const std::vector<double> &energyDeposit);
+using CrossSectionTable = std::vector<CrossSectionPoint>;
 
-bool loadEndfMf3Table(const std::string &filename, int targetMt, std::vector<CrossSectionPoint> &outPoints);
+using ReactionChannelMap = std::map<int, CrossSectionTable>;
 
-double interpolateSigmaBarns(const std::vector<CrossSectionPoint> &table, double energyEv);
+bool writeDepositProfileCsv(const std::string &filename,
+                            double slabThickness,
+                            const std::vector<double> &energyDeposit);
+
+bool loadEndfMf3Table(const std::string &filename,
+                      int targetMt,
+                      std::vector<CrossSectionPoint> &outPoints);
+
+bool loadEndfMf3Channels(const std::string &filename,
+                         const std::vector<int> &targetMts,
+                         ReactionChannelMap &outChannels);
+
+double interpolateSigmaBarns(const std::vector<CrossSectionPoint> &points,
+                             double energyEv);

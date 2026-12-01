@@ -3,6 +3,7 @@
 #include <cctype>    // std::isspace
 #include <fstream>
 #include <iostream>
+#include <set>
 
 namespace
 {
@@ -123,8 +124,18 @@ bool writeDepositProfileCsv(const std::string &filename, double slabThickness, c
     return true;
 }
 
-bool loadEndfMf3Table(const std::string &filename, int targetMt, std::vector<CrossSectionPoint> &outPoints)
+bool loadEndfMf3Channels(const std::string &filename,
+                         const std::vector<int> &targetMts,
+                         ReactionChannelMap &outChannels)
 {
+    outChannels.clear();
+
+    if (targetMts.empty())
+    {
+        std::cerr << "Error: no target MT channels specified for '" << filename << "'\n";
+        return false;
+    }
+
     std::ifstream inFile(filename);
     if (!inFile.is_open())
     {
@@ -132,11 +143,8 @@ bool loadEndfMf3Table(const std::string &filename, int targetMt, std::vector<Cro
         return false;
     }
 
-    outPoints.clear();
-
+    const std::set<int> requestedMts(targetMts.begin(), targetMts.end());
     std::string line;
-    int targetDataLinesSeen = 0;
-    std::vector<double> rawPairsStream;
 
     while (std::getline(inFile, line))
     {
@@ -152,55 +160,40 @@ bool loadEndfMf3Table(const std::string &filename, int targetMt, std::vector<Cro
             continue;
         }
 
-        if (mf != 3 || mt != targetMt)
+        if (mf != 3 || requestedMts.find(mt) == requestedMts.end())
         {
-            if (targetDataLinesSeen > 0 && (mf != 3 || mt != targetMt))
+            continue;
+        }
+
+        std::vector<double> values = extractLineFloats(line);
+        if (values.empty())
+        {
+            continue;
+        }
+
+        auto &channelPoints = outChannels[mt];
+        for (std::size_t idx = 0; idx + 1 < values.size(); idx += 2)
+        {
+            const double eEv = values[idx];
+            const double sigmaB = values[idx + 1];
+            if (eEv > 0.0 && sigmaB >= 0.0 &&
+                (channelPoints.empty() || eEv >= channelPoints.back().energyEv))
             {
-                break;
+                channelPoints.push_back({eEv, sigmaB});
             }
-            continue;
-        }
-
-        if (mt == 0)
-        {
-            continue;
-        }
-
-        std::vector<double> floats = extractLineFloats(line);
-        if (floats.empty())
-        {
-            continue;
-        }
-
-        if (targetDataLinesSeen < 3)
-        {
-            ++targetDataLinesSeen;
-            continue;
-        }
-        ++targetDataLinesSeen;
-
-        for (double v : floats)
-        {
-            rawPairsStream.push_back(v);
         }
     }
 
-    if (rawPairsStream.size() < 2)
+    for (int mt : requestedMts)
     {
-        std::cerr << "Error: no MF=3, MT=" << targetMt
-                  << " cross-section pairs found in '" << filename << "'\n";
-        return false;
+        if (outChannels[mt].empty())
+        {
+            std::cerr << "Warning: no MF=3 points loaded for MT=" << mt
+                      << " in '" << filename << "'\n";
+        }
     }
 
-    for (std::size_t i = 0; i + 1 < rawPairsStream.size(); i += 2)
-    {
-        CrossSectionPoint pt;
-        pt.energyEv = rawPairsStream[i];
-        pt.crossSectionBarns = rawPairsStream[i + 1];
-        outPoints.push_back(pt);
-    }
-
-    return !outPoints.empty();
+    return true;
 }
 
 double interpolateSigmaBarns(const std::vector<CrossSectionPoint> &table,
