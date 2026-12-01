@@ -64,7 +64,8 @@ StepOutcome stepNeutron(double &position,
                         const std::vector<CrossSectionPoint> &crossSections,
                         double numberDensityCm3,
                         double absToTotalRatio,
-                        std::mt19937_64 &rng)
+                        std::mt19937_64 &rng,
+                        double targetMassA)
 {
     constexpr double mevToEv = 1.0e6;
     constexpr double barnsToCm2 = 1.0e-24;
@@ -99,8 +100,10 @@ StepOutcome stepNeutron(double &position,
         }
         else
         {
-            constexpr double energyRetentionOnScatter = 0.85;
-            neutronEnergy *= energyRetentionOnScatter;
+            const double ratio = (targetMassA - 1.0) / (targetMassA + 1.0);
+            const double alpha = ratio * ratio;
+            const double xi = dist(rng);
+            neutronEnergy *= (alpha + xi * (1.0 - alpha));
             direction *= -1;
             return StepOutcome::Scattered;
         }

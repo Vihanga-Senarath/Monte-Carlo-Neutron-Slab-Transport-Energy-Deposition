@@ -19,7 +19,9 @@ enum class StepOutcome
 };
 
 double sampleFreePath(double sigmaTotal, std::mt19937_64 &rng);
+
 CollisionType handleCollision(double sigmaAbs, double sigmaTotal, std::mt19937_64 &rng);
+
 StepOutcome stepNeutron(double &position,
                         int &direction,
                         double &neutronEnergy,
@@ -27,4 +29,5 @@ StepOutcome stepNeutron(double &position,
                         const std::vector<CrossSectionPoint> &crossSections,
                         double numberDensityCm3,
                         double absToTotalRatio,
-                        std::mt19937_64 &rng);
+                        std::mt19937_64 &rng,
+                        double targetMassA = 3.016);
