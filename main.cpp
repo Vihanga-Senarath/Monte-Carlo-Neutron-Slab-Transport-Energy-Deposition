@@ -1,6 +1,6 @@
 #include "config.hpp"
-#include "transport.hpp"
 #include "io.hpp"
+#include "transport.hpp"
 #include <iostream>
 #include <random>
 #include <vector>
@@ -27,10 +27,22 @@ int main()
         return 1;
     }
 
+    std::cout << "Scatter MT=" << simulationConfig.scatterMt
+              << " first: (" << scatterCrossSections.front().energyEv
+              << " eV, " << scatterCrossSections.front().crossSectionBarns << " b), last: ("
+              << scatterCrossSections.back().energyEv << " eV, "
+              << scatterCrossSections.back().crossSectionBarns << " b)\n";
+    if (!captureCrossSections.empty())
+    {
+        std::cout << "Capture MT=" << simulationConfig.captureMt
+                  << " first: (" << captureCrossSections.front().energyEv
+                  << " eV, " << captureCrossSections.front().crossSectionBarns << " b), last: ("
+                  << captureCrossSections.back().energyEv << " eV, "
+                  << captureCrossSections.back().crossSectionBarns << " b)\n";
+    }
+
     std::cout << "Loaded " << scatterCrossSections.size()
-              << " points for scatter MT=" << simulationConfig.scatterMt
-              << " (first E=" << scatterCrossSections.front().energyEv
-              << " eV, sigma=" << scatterCrossSections.front().crossSectionBarns << " b)\n";
+              << " points for scatter MT=" << simulationConfig.scatterMt << "\n";
     std::cout << "Loaded " << captureCrossSections.size()
               << " points for capture MT=" << simulationConfig.captureMt << "\n";
 
@@ -38,18 +50,16 @@ int main()
     constexpr double barnsToCm2 = 1.0e-24;
 
     const double initialEnergyEv = simulationConfig.neutronEnergy * mevToEv;
-    const double initialSigmaBarns = interpolateSigmaBarns(scatterCrossSections, initialEnergyEv);
-    const double initialMacroscopicSigmaCmInv =
-        simulationConfig.numberDensityCm3 * (initialSigmaBarns * barnsToCm2);
+    const double initialScatterBarns = interpolateSigmaBarns(scatterCrossSections, initialEnergyEv);
+    const double initialCaptureBarns = interpolateSigmaBarns(captureCrossSections, initialEnergyEv);
+    const double initialSigmaSCmInv =
+        simulationConfig.numberDensityCm3 * (initialScatterBarns * barnsToCm2);
+    const double initialSigmaACmInv =
+        simulationConfig.numberDensityCm3 * (initialCaptureBarns * barnsToCm2);
 
-    const double absToTotalRatio =
-        (simulationConfig.sigmaTotal > 0.0)
-            ? (simulationConfig.sigmaAbs / simulationConfig.sigmaTotal)
-            : 0.0;
-
-    std::cout << "At E=" << initialEnergyEv << " eV: sigma=" << initialSigmaBarns
-              << " b, initial Sigma_s=" << initialMacroscopicSigmaCmInv
-              << " cm^-1, abs/total ratio=" << absToTotalRatio << "\n";
+    std::cout << "At E=" << initialEnergyEv << " eV: sigma_s=" << initialScatterBarns
+              << " b (Sigma_s=" << initialSigmaSCmInv << " cm^-1), sigma_a="
+              << initialCaptureBarns << " b (Sigma_a=" << initialSigmaACmInv << " cm^-1)\n";
 
     std::random_device rd;
     std::mt19937_64 rng(rd());
@@ -75,8 +85,8 @@ int main()
                                   neutronEnergy,
                                   simulationConfig.slabThickness,
                                   scatterCrossSections,
+                                  captureCrossSections,
                                   simulationConfig.numberDensityCm3,
-                                  absToTotalRatio,
                                   rng,
                                   simulationConfig.targetMassA);
         }

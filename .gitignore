@@ -1,3 +1,5 @@
 main.exe
 *.csv
+
+endf_files/
 *.endf

@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include <set>
+#include <cmath>
 
 namespace
 {
@@ -143,8 +144,22 @@ bool loadEndfMf3Channels(const std::string &filename,
         return false;
     }
 
-    const std::set<int> requestedMts(targetMts.begin(), targetMts.end());
+    std::set<int> remainingMts(targetMts.begin(), targetMts.end());
     std::string line;
+
+    enum class ParseState
+    {
+        SeekSection,
+        ReadTab1Header,
+        SkipInterpPairs,
+        ReadDataPairs
+    };
+
+    ParseState state = ParseState::SeekSection;
+    int activeMt = 0;
+    int interpPairsRemaining = 0;
+    int dataPairsRemaining = 0;
+    std::vector<double> pendingValues;
 
     while (std::getline(inFile, line))
     {
@@ -160,31 +175,87 @@ bool loadEndfMf3Channels(const std::string &filename,
             continue;
         }
 
-        if (mf != 3 || requestedMts.find(mt) == requestedMts.end())
+        if (state != ParseState::SeekSection && (mf != 3 || mt != activeMt))
         {
-            continue;
-        }
+            state = ParseState::SeekSection;
+            activeMt = 0;
+            interpPairsRemaining = 0;
+            dataPairsRemaining = 0;
+            pendingValues.clear();
 
-        std::vector<double> values = extractLineFloats(line);
-        if (values.empty())
-        {
-            continue;
-        }
-
-        auto &channelPoints = outChannels[mt];
-        for (std::size_t idx = 0; idx + 1 < values.size(); idx += 2)
-        {
-            const double eEv = values[idx];
-            const double sigmaB = values[idx + 1];
-            if (eEv > 0.0 && sigmaB >= 0.0 &&
-                (channelPoints.empty() || eEv >= channelPoints.back().energyEv))
+            if (remainingMts.empty())
             {
-                channelPoints.push_back({eEv, sigmaB});
+                break;
+            }
+        }
+
+        if (state == ParseState::SeekSection)
+        {
+            if (mf == 3 && remainingMts.find(mt) != remainingMts.end())
+            {
+                activeMt = mt;
+                remainingMts.erase(mt);
+                outChannels[activeMt].clear();
+                pendingValues.clear();
+                state = ParseState::ReadTab1Header;
+            }
+            continue;
+        }
+
+        std::vector<double> floats = extractLineFloats(line);
+        if (floats.empty())
+        {
+            continue;
+        }
+
+        if (state == ParseState::ReadTab1Header)
+        {
+            const int nr = (floats.size() >= 5) ? static_cast<int>(std::llround(floats[4])) : 0;
+            const int np = (floats.size() >= 6) ? static_cast<int>(std::llround(floats[5])) : 0;
+
+            interpPairsRemaining = std::max(0, nr);
+            dataPairsRemaining = std::max(0, np);
+            pendingValues.clear();
+
+            state = (interpPairsRemaining > 0) ? ParseState::SkipInterpPairs
+                                               : ParseState::ReadDataPairs;
+            continue;
+        }
+
+        for (double v : floats)
+        {
+            pendingValues.push_back(v);
+
+            while (pendingValues.size() >= 2)
+            {
+                const double a = pendingValues[0];
+                const double b = pendingValues[1];
+                pendingValues.erase(pendingValues.begin(), pendingValues.begin() + 2);
+
+                if (state == ParseState::SkipInterpPairs)
+                {
+                    if (interpPairsRemaining > 0)
+                    {
+                        --interpPairsRemaining;
+                    }
+                    if (interpPairsRemaining == 0)
+                    {
+                        state = ParseState::ReadDataPairs;
+                    }
+                }
+                else if (state == ParseState::ReadDataPairs)
+                {
+                    if (dataPairsRemaining > 0)
+                    {
+                        outChannels[activeMt].push_back({a, b});
+                        --dataPairsRemaining;
+                    }
+                }
             }
         }
     }
 
-    for (int mt : requestedMts)
+    for (int mt : targetMts)
     {
         if (outChannels[mt].empty())
         {

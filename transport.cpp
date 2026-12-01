@@ -61,9 +61,9 @@ StepOutcome stepNeutron(double &position,
                         int &direction,
                         double &neutronEnergy,
                         double slabThickness,
-                        const std::vector<CrossSectionPoint> &crossSections,
+                        const std::vector<CrossSectionPoint> &scatterCrossSections,
+                        const std::vector<CrossSectionPoint> &captureCrossSections,
                         double numberDensityCm3,
-                        double absToTotalRatio,
                         std::mt19937_64 &rng,
                         double targetMassA)
 {
@@ -71,9 +71,12 @@ StepOutcome stepNeutron(double &position,
     constexpr double barnsToCm2 = 1.0e-24;
 
     const double energyEv = neutronEnergy * mevToEv;
-    const double sigmaBarns = interpolateSigmaBarns(crossSections, energyEv);
-    const double sigmaTotal = numberDensityCm3 * (sigmaBarns * barnsToCm2);
-    const double sigmaAbs = sigmaTotal * absToTotalRatio;
+    const double sigmaScatterBarns = interpolateSigmaBarns(scatterCrossSections, energyEv);
+    const double sigmaCaptureBarns = interpolateSigmaBarns(captureCrossSections, energyEv);
+
+    const double sigmaScatter = numberDensityCm3 * (sigmaScatterBarns * barnsToCm2);
+    const double sigmaAbs = numberDensityCm3 * (sigmaCaptureBarns * barnsToCm2);
+    const double sigmaTotal = sigmaScatter + sigmaAbs;
 
     if (sigmaTotal <= 0.0)
     {
@@ -100,7 +103,8 @@ StepOutcome stepNeutron(double &position,
         }
         else
         {
-            const double ratio = (targetMassA - 1.0) / (targetMassA + 1.0);
+            const double safeMassA = (targetMassA > 0.0) ? targetMassA : 3.016;
+            const double ratio = (safeMassA - 1.0) / (safeMassA + 1.0);
             const double alpha = ratio * ratio;
             const double xi = dist(rng);
             neutronEnergy *= (alpha + xi * (1.0 - alpha));
