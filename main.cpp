@@ -10,13 +10,12 @@ int main()
     SimulationConfig simulationConfig;
 
     std::vector<CrossSectionPoint> crossSections;
-    const int targetMt = 2;
-    if (!loadEndfMf3Table("h-002_He_003.endf", targetMt, crossSections))
+    if (!loadEndfMf3Table(simulationConfig.endfFilePath, simulationConfig.scatterMt, crossSections))
     {
         return 1;
     }
 
-    std::cout << "Loaded " << crossSections.size() << " points for MT=" << targetMt
+    std::cout << "Loaded " << crossSections.size() << " points for MT=" << simulationConfig.scatterMt
               << " (first E=" << crossSections.front().energyEv
               << " eV, sigma=" << crossSections.front().crossSectionBarns << " b)\n";
 
@@ -63,7 +62,8 @@ int main()
                                   crossSections,
                                   simulationConfig.numberDensityCm3,
                                   absToTotalRatio,
-                                  rng);
+                                  rng,
+                                  simulationConfig.targetMassA);
         }
 
         switch (outcome)
