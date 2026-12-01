@@ -23,19 +23,19 @@ int main()
     constexpr double mevToEv = 1.0e6;
     constexpr double barnsToCm2 = 1.0e-24;
 
-    const double energyEv = simulationConfig.neutronEnergy * mevToEv;
-    const double sigmaBarns = interpolateSigmaBarns(crossSections, energyEv);
-    const double sigmaCm2 = sigmaBarns * barnsToCm2;
-    const double macroscopicSigmaCmInv = simulationConfig.numberDensityCm3 * sigmaCm2;
+    const double initialEnergyEv = simulationConfig.neutronEnergy * mevToEv;
+    const double initialSigmaBarns = interpolateSigmaBarns(crossSections, initialEnergyEv);
+    const double initialMacroscopicSigmaCmInv =
+        simulationConfig.numberDensityCm3 * (initialSigmaBarns * barnsToCm2);
 
-    const double activeSigmaTotal = macroscopicSigmaCmInv;
-    const double activeSigmaAbs = (simulationConfig.sigmaTotal > 0.0)
-                                      ? activeSigmaTotal * (simulationConfig.sigmaAbs / simulationConfig.sigmaTotal)
-                                      : 0.0;
+    const double absToTotalRatio =
+        (simulationConfig.sigmaTotal > 0.0)
+            ? (simulationConfig.sigmaAbs / simulationConfig.sigmaTotal)
+            : 0.0;
 
-    std::cout << "At E=" << energyEv << " eV: sigma=" << sigmaBarns
-              << " b, Sigma_t=" << activeSigmaTotal
-              << " cm^-1, Sigma_a=" << activeSigmaAbs << " cm^-1\n";
+    std::cout << "At E=" << initialEnergyEv << " eV: sigma=" << initialSigmaBarns
+              << " b, initial Sigma_t=" << initialMacroscopicSigmaCmInv
+              << " cm^-1, abs/total ratio=" << absToTotalRatio << "\n";
 
     std::random_device rd;
     std::mt19937_64 rng(rd());
@@ -56,7 +56,14 @@ int main()
         StepOutcome outcome = StepOutcome::Scattered;
         while (outcome == StepOutcome::Scattered)
         {
-            outcome = stepNeutron(position, direction, simulationConfig.slabThickness, activeSigmaAbs, activeSigmaTotal, rng);
+            outcome = stepNeutron(position,
+                                  direction,
+                                  neutronEnergy,
+                                  simulationConfig.slabThickness,
+                                  crossSections,
+                                  simulationConfig.numberDensityCm3,
+                                  absToTotalRatio,
+                                  rng);
         }
 
         switch (outcome)

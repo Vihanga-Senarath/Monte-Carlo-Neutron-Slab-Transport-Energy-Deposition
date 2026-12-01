@@ -6,7 +6,7 @@
 struct SimulationConfig
 {
     std::size_t numNeutrons = 100000;
-    double slabThickness = 10.0; // cm
+    double slabThickness = 10000.0; // cm
     int numBins = 10;
     double neutronEnergy = 2.5;       // MeV
     double numberDensityCm3 = 1.0e19; // atoms/cm^3
