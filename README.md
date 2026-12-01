@@ -4,11 +4,17 @@ A C++ Monte Carlo prototype simulating 1D neutron transport through a finite sla
 
 ## Project Structure
 
-- `config.hpp` - `SimulationConfig` struct holding slab geometry, cross sections, neutron energy, atomic number density (`numberDensityCm3`), binning, particle count, and output CSV path.
-- `transport.hpp` / `transport.cpp` - Core Monte Carlo transport routines (`sampleFreePath`, `handleCollision`, `stepNeutron`) and collision/step outcome enums.
-- `io.hpp` / `io.cpp` - CSV output writer (`writeDepositProfileCsv`), ENDF/B-VIII.0 `MF=3` cross-section table loader (`loadEndfMf3Table`), and linear cross-section interpolation (`interpolateSigmaBarns`).
-- `main.cpp` - Simulation setup, ENDF cross-section loading/interpolation, macroscopic cross-section calculation ($\Sigma = n\sigma$), neutron history loop, outcome tallies, and I/O orchestration.
-- `plot_deposit.py` - Python visualization script using `csv.DictReader` and `matplotlib` `plt.step(..., where="post")` to inspect energy deposition profiles.
+```text
+.
+├── config.hpp          # Simulation parameters and related helper
+├── transport.hpp       # Transport types and declarations
+├── transport.cpp       # Transport logic
+├── io.hpp              # Import and export declarations
+├── io.cpp              # Import and export implementations
+├── main.cpp            # Simulation setup, history loop, and output
+├── plot_deposit.py     # Plots energy deposition across depth bins from the output CSV
+└── h-002_He_003.endf   # ENDF cross-section data file used for testing `MF=3` lookup
+```
 
 ## What This Prototype Models
 
@@ -29,28 +35,19 @@ Compile with `g++` (C++17 or later):
 ```bash
 g++ -std=c++17 -O2 main.cpp transport.cpp io.cpp -o main
 ./main
+```
 
 On Windows PowerShell:
 
 ```powershell
-g++ -std=c++17 -O2 main.cpp transport.cpp io.cpp -o main; .\main.exe
+g++ -std=c++17 -O2 main.cpp transport.cpp io.cpp -o main; .\main
 ```
-
-## Sample Run (`1000` Neutrons)
-
-With `slabThickness = 10.0`, `sigmaAbs = 0.1`, `sigmaTotal = 0.5`, `neutronEnergy = 2.5` MeV, and `10` bins:
-
-- **Absorbed Count**: `474`
-- **Transmitted Count**: `33`
-- **Reflected Count**: `493`
-- **Total Deposited Energy**: `1185 MeV` ($474 \times 2.5\text{ MeV}$), concentrated near the front face (`[0, 1) cm`: `362.5 MeV`) and tapering with depth (`[9, 10) cm`: `7.5 MeV`).
 
 ## Roadmap & Next Steps
 
-This prototype establishes the initial Monte Carlo slab transport baseline on the way toward the **Neutron Deposit Study** capstone and broader computational nuclear physics goals:
+This prototype establishes a 1D energy-dependent Monte Carlo slab transport baseline toward the **Neutron Deposit Study** capstone and broader computational nuclear physics goals:
 
-- **Dynamic Energy-Dependent Transport**: Evaluate $\sigma(E)$ and $\Sigma(E)$ dynamically inside the transport loop as particle energy changes across scattering steps, and add realistic scattering energy loss.
-- **Neutron Evaluation & Reaction Channels**: Switch to a neutron ENDF evaluation and support additional reaction channels (MT) and angle/energy distributions.
-- **2D Spatial Grid**: Extend particle state to `(x, y)` and tally deposit energy across 2D bins.
-- **Performance & HPC**: Parallelize histories with `std::thread` or OpenMP and accelerate linear algebra with Eigen.
-- **Physics & Data Integration**: Incorporate macroscopic cross sections $\Sigma = n\sigma$ from ENDF/B-VIII.0 data and validate against reference models.
+- **Neutron Evaluation & Reaction Channels**: Switch to a neutron ENDF evaluation, expose `targetMassA` cleanly in `SimulationConfig`, and support additional `MT` reaction channels and angle/energy distributions.
+- **2D Spatial Grid**: Extend particle state to `(x, y)` and tally deposited energy across 2D bins.
+- **Performance & HPC**: Parallelize histories with `std::thread` or OpenMP and use Eigen for matrix/tensor math.
+- **Validation & UI Integration**: Validate results against reference models/Python workflows (e.g., PlasmaPy) and explore linking the C++ engine to a visualization UI via `dart:ffi`.
