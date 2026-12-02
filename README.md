@@ -6,14 +6,32 @@ A C++17 1D Monte Carlo neutron slab transport simulation tracking particle outco
 
 ```text
 .
-├── config.hpp       # Simulation parameters (`SimulationConfig`)
-├── transport.hpp    # Transport structs, enums, and function declarations
-├── transport.cpp    # Free-path sampling, channel selection, `MF=4`/`MF=6` sampling, kinematics, and `(n,2n)` spawning
-├── io.hpp           # CSV export, ENDF `MF=3`/`MF=4`/`MF=6` types/loaders, and interpolation declarations
-├── io.cpp           # ENDF/B-VIII.1 `MF=3`/`MF=4`/`MF=6` parsers, `interpolateSigmaBarns`, and CSV writer
-├── main.cpp         # Setup, data loading, history/secondary queue loop, tallies, and CSV export
-├── plot_deposit.py  # Plots depth-binned energy deposition from the output CSV
-└── endf_files/      # ENDF/B-VIII.1 neutron evaluation files (`.endf`)
+├── src/
+│   ├── config.hpp          # SimulationConfig & simulation parameters
+│   ├── transport.hpp       # Transport structs, enums, and declarations
+│   ├── transport.cpp       # Free-path sampling, MF=4/MF=6, kinematics, (n,2n)
+│   ├── io.hpp              # ENDF MF=3/MF=4/MF=6 loaders & CSV writer declarations
+│   ├── io.cpp              # ENDF parsers, interpolation, and CSV writer
+│   ├── ffi_bridge.h        # C ABI (extern "C") structs & exported functions for dart:ffi
+│   ├── ffi_bridge.cpp      # Adapts FfiSimConfig -> SimulationConfig & fills output buffers
+│   └── main.cpp            # CLI entry point (still works independently for batch/CSV runs)
+├── viz/
+│   └── plot_deposit.py     # Python plotting & validation/comparison scripts
+├── ui/                     # Flutter application (Dart/Flutter UI & FFI bindings)
+│   ├── pubspec.yaml
+│   └── lib/
+│       ├── main.dart       # App entry point & dashboard layout
+│       ├── ffi/
+│       │   └── engine_ffi.dart # DynamicLibrary loading, FFI structs & bindings
+│       ├── models/
+│       │   └── sim_result.dart # Dart models for config, tallies & depth bins
+│       └── widgets/
+│           ├── config_panel.dart
+│           ├── tally_cards.dart
+│           └── deposit_chart.dart
+├── endf_files/             # ENDF/B-VIII.1 evaluation files (.endf)
+├── build/                  # Compiled CLI binary & shared library (.dll / .so / .dylib)
+└── README.md
 ```
 
 ## Core Features
