@@ -1,122 +1,348 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:io';
+import 'dart:isolate';
 
-void main() {
-  runApp(const MyApp());
+import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+
+import 'ffi/engine_ffi.dart';
+import 'models/sim_result.dart';
+
+String resolveRepoRelativePath(String relativePath) {
+  final cwd = Directory.current.path;
+  final candidateFromRoot = p.normalize(p.join(cwd, relativePath));
+  if (File(candidateFromRoot).existsSync()) {
+    return candidateFromRoot;
+  }
+
+  final parentDir = p.dirname(cwd);
+  final candidateFromParent = p.normalize(p.join(parentDir, relativePath));
+  return candidateFromParent;
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+Future<SimResult> executeSimulationInIsolate(SimConfigInput input) async {
+  final resolvedLibPath = resolveRepoRelativePath(
+    Platform.isWindows
+        ? 'build/neutron_sim.dll'
+        : Platform.isMacOS
+        ? 'build/libneutron_sim.dylib'
+        : 'build/libneutron_sim.so',
+  );
+  final resolvedEndfPath = resolveRepoRelativePath(input.endfFilePath);
 
-  // This widget is the root of your application.
+  return Isolate.run(() {
+    final engine = NeutronEngineFfi(libraryPath: resolvedLibPath);
+    final bins = <double>[];
+    late int absorbed;
+    late int transmitted;
+    late int reflected;
+    late int secondaries;
+    late double totalEnergy;
+    late int errCode;
+
+    final status = engine.runSimulation(
+      numNeutrons: input.numNeutrons,
+      slabThicknessCm: input.slabThicknessCm,
+      numBins: input.numBins,
+      initialEnergyMev: input.initialEnergyMev,
+      numberDensityCm3: input.numberDensityCm3,
+      targetMassA: input.targetMassA,
+      captureMt: input.captureMt,
+      n2nMt: input.n2nMt,
+      useMf4Angles: input.useMf4Angles,
+      useMf6Distributions: input.useMf6Distributions,
+      endfFilePath: resolvedEndfPath,
+      outBinEnergies: bins,
+      onSummaryReady: (summary) {
+        absorbed = summary.absorbedCount;
+        transmitted = summary.transmittedCount;
+        reflected = summary.reflectedCount;
+        secondaries = summary.spawnedSecondariesCount;
+        totalEnergy = summary.totalDepositedEnergyMev;
+        errCode = summary.errorCode;
+      },
+    );
+
+    return SimResult(
+      absorbedCount: absorbed,
+      transmittedCount: transmitted,
+      reflectedCount: reflected,
+      spawnedSecondariesCount: secondaries,
+      totalDepositedEnergyMev: totalEnergy,
+      errorCode: status != 0 && errCode == 0 ? status : errCode,
+      binEnergiesMev: bins,
+      slabThicknessCm: input.slabThicknessCm,
+    );
+  });
+}
+
+void main() {
+  runApp(const NeutronTransportApp());
+}
+
+class NeutronTransportApp extends StatelessWidget {
+  const NeutronTransportApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      title: 'Neutron Slab Transport',
+      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+      home: const SimulationDashboardPage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class SimulationDashboardPage extends StatefulWidget {
+  const SimulationDashboardPage({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<SimulationDashboardPage> createState() =>
+      _SimulationDashboardPageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
+  final _neutronsCtrl = TextEditingController(text: '100000');
+  final _thicknessCtrl = TextEditingController(text: '10.0');
+  final _binsCtrl = TextEditingController(text: '10');
+  final _energyCtrl = TextEditingController(text: '14.0');
+  final _densityCtrl = TextEditingController(text: '1e23');
+  final _massCtrl = TextEditingController(text: '55.935');
+  final _endfPathCtrl = TextEditingController(
+    text: 'endf_files/n-026_Fe_056.endf',
+  );
 
-  void _incrementCounter() {
+  bool _useMf4 = true;
+  bool _useMf6 = true;
+  bool _isRunning = false;
+  SimResult? _result;
+  String? _exceptionMessage;
+
+  @override
+  void dispose() {
+    _neutronsCtrl.dispose();
+    _thicknessCtrl.dispose();
+    _binsCtrl.dispose();
+    _energyCtrl.dispose();
+    _densityCtrl.dispose();
+    _massCtrl.dispose();
+    _endfPathCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _runSimulation() async {
+    final config = SimConfigInput(
+      numNeutrons: int.tryParse(_neutronsCtrl.text) ?? 100000,
+      slabThicknessCm: double.tryParse(_thicknessCtrl.text) ?? 10.0,
+      numBins: int.tryParse(_binsCtrl.text) ?? 10,
+      initialEnergyMev: double.tryParse(_energyCtrl.text) ?? 14.0,
+      numberDensityCm3: double.tryParse(_densityCtrl.text) ?? 1e23,
+      targetMassA: double.tryParse(_massCtrl.text) ?? 55.935,
+      useMf4Angles: _useMf4,
+      useMf6Distributions: _useMf6,
+      endfFilePath: _endfPathCtrl.text.trim(),
+    );
+
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      _isRunning = true;
+      _exceptionMessage = null;
     });
+
+    try {
+      final res = await executeSimulationInIsolate(config);
+      setState(() {
+        _result = res;
+      });
+    } catch (e) {
+      setState(() {
+        _exceptionMessage = e.toString();
+      });
+    } finally {
+      setState(() {
+        _isRunning = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
+      appBar: AppBar(title: const Text('Neutron Slab Transport & Deposit')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+            SizedBox(
+              width: 320,
+              child: ListView(
+                children: [
+                  TextField(
+                    controller: _endfPathCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'ENDF File Path',
+                    ),
+                  ),
+                  TextField(
+                    controller: _neutronsCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Num Neutrons',
+                    ),
+                    keyboardType: TextInputType.number,
+                  ),
+                  TextField(
+                    controller: _thicknessCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Slab Thickness (cm)',
+                    ),
+                    keyboardType: TextInputType.number,
+                  ),
+                  TextField(
+                    controller: _binsCtrl,
+                    decoration: const InputDecoration(labelText: 'Num Bins'),
+                    keyboardType: TextInputType.number,
+                  ),
+                  TextField(
+                    controller: _energyCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Initial Energy (MeV)',
+                    ),
+                    keyboardType: TextInputType.number,
+                  ),
+                  TextField(
+                    controller: _densityCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Number Density (cm^-3)',
+                    ),
+                  ),
+                  TextField(
+                    controller: _massCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Target Mass A',
+                    ),
+                    keyboardType: TextInputType.number,
+                  ),
+                  SwitchListTile(
+                    title: const Text('Use MF=4 Angular'),
+                    value: _useMf4,
+                    onChanged: (v) => setState(() => _useMf4 = v),
+                  ),
+                  SwitchListTile(
+                    title: const Text('Use MF=6 Energy-Angle'),
+                    value: _useMf6,
+                    onChanged: (v) => setState(() => _useMf6 = v),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _isRunning ? null : _runSimulation,
+                    icon: _isRunning
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.play_arrow),
+                    label: Text(_isRunning ? 'Running...' : 'Run Simulation'),
+                  ),
+                ],
+              ),
             ),
+            const VerticalDivider(width: 32),
+            Expanded(child: _buildResultsPane()),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
     );
+  }
+
+  Widget _buildResultsPane() {
+    if (_exceptionMessage != null) {
+      return Text(
+        'FFI / Runtime Error:\n$_exceptionMessage',
+        style: const TextStyle(color: Colors.red),
+      );
+    }
+    final res = _result;
+    if (res == null) {
+      return const Center(
+        child: Text('Configure parameters and click Run Simulation.'),
+      );
+    }
+    if (!res.isSuccess) {
+      return Text(
+        'Simulation returned error code: ${res.errorCode} (check ENDF path or parameters).',
+        style: const TextStyle(color: Colors.red),
+      );
+    }
+
+    final maxBinEnergy = res.binEnergiesMev.fold<double>(
+      0.0,
+      (prev, e) => e > prev ? e : prev,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            _statChip('Absorbed', '${res.absorbedCount}'),
+            _statChip('Transmitted', '${res.transmittedCount}'),
+            _statChip('Reflected', '${res.reflectedCount}'),
+            _statChip('Secondaries', '${res.spawnedSecondariesCount}'),
+            _statChip(
+              'Total Deposit',
+              '${res.totalDepositedEnergyMev.toStringAsFixed(2)} MeV',
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          'Depth-Binned Energy Deposition (MeV)',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: ListView.builder(
+            itemCount: res.binEnergiesMev.length,
+            itemBuilder: (context, index) {
+              final startCm = index * res.binWidthCm;
+              final endCm = (index + 1) * res.binWidthCm;
+              final energy = res.binEnergiesMev[index];
+              final fraction = maxBinEnergy > 0 ? (energy / maxBinEnergy) : 0.0;
+
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 110,
+                      child: Text(
+                        '[${startCm.toStringAsFixed(1)}, ${endCm.toStringAsFixed(1)}) cm',
+                      ),
+                    ),
+                    Expanded(
+                      child: LinearProgressIndicator(
+                        value: fraction,
+                        minHeight: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 110,
+                      child: Text('${energy.toStringAsFixed(2)} MeV'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _statChip(String label, String value) {
+    return Chip(label: Text('$label: $value'));
   }
 }
