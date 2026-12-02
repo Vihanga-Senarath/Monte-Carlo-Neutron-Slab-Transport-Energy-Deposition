@@ -72,16 +72,17 @@ typedef _RunSlabSimulationDart =
 
 class NeutronEngineFfi {
   NeutronEngineFfi({String? libraryPath})
-    : _lib = _openLibrary(libraryPath),
-      _runSim = null {
-    _runSim = _lib
-        .lookupFunction<_RunSlabSimulationNative, _RunSlabSimulationDart>(
-          'run_slab_simulation',
-        );
-  }
+    : this._fromLib(_openLibrary(libraryPath));
 
+  NeutronEngineFfi._fromLib(this._lib)
+    : _runSim = _lib
+          .lookupFunction<_RunSlabSimulationNative, _RunSlabSimulationDart>(
+            'run_slab_simulation',
+          );
+
+  // ignore: unused_field
   final DynamicLibrary _lib;
-  late final _RunSlabSimulationDart? _runSim;
+  final _RunSlabSimulationDart _runSim;
 
   static DynamicLibrary _openLibrary(String? customPath) {
     if (customPath != null && customPath.isNotEmpty) {
