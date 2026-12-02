@@ -1,5 +1,10 @@
-main.exe
-*.csv
-
+build/
 endf_files/
+*.csv
+*.o
+*.obj
+*.dll
+*.so
+*.dylib
+*.exe
 *.endf

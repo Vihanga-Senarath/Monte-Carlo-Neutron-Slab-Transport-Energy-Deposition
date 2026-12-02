@@ -1,0 +1,42 @@
+#pragma once
+
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+    typedef struct
+    {
+        size_t num_neutrons;
+        double slab_thickness_cm;
+        int num_bins;
+        double initial_energy_mev;
+        double number_density_cm3;
+        double target_mass_a;
+        int capture_mt;
+        int n2n_mt;
+        int use_mf4_angles;
+        int use_mf6_distributions;
+        const char *endf_file_path;
+    } FfiSimConfig;
+
+    typedef struct
+    {
+        size_t absorbed_count;
+        size_t transmitted_count;
+        size_t reflected_count;
+        size_t spawned_secondaries_count;
+        double total_deposited_energy_mev;
+        int error_code;
+    } FfiSimSummary;
+
+    int run_slab_simulation(
+        const FfiSimConfig *config,
+        double *out_bin_energies,
+        FfiSimSummary *out_summary);
+
+#ifdef __cplusplus
+}
+#endif
