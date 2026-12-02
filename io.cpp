@@ -499,21 +499,29 @@ bool loadEndfMf4Channels(const std::string &filename,
     std::vector<double> rec;
     std::vector<std::pair<double, double>> dummyPairs;
 
-    while (std::getline(inFile, line))
+    while (true)
     {
-        if (!line.empty() && line.back() == '\r')
+        if (!hasLine)
         {
-            line.pop_back();
+            if (!std::getline(inFile, line))
+            {
+                break;
+            }
+            if (!line.empty() && line.back() == '\r')
+            {
+                line.pop_back();
+            }
+            hasLine = true;
         }
 
         int mf = 0;
         int mt = 0;
         if (!extractMfMt(line, mf, mt) || mf != 4 || requested.find(mt) == requested.end())
         {
+            hasLine = false;
             continue;
         }
 
-        hasLine = true;
         std::vector<double> headFloats = extractLineFloats(line);
         hasLine = false;
         carry.clear();
@@ -530,6 +538,16 @@ bool loadEndfMf4Channels(const std::string &filename,
         const int ne = asInt(rec, 5, 0);
 
         readPairsFromStream(inFile, 4, mt, outerNr, carry, dummyPairs, line, hasLine);
+
+        if (data.ltt == 0)
+        {
+            Mf4EnergyDistribution iso;
+            iso.incidentEnergyEv = 1.0e-5;
+            iso.lt = 0;
+            data.distributions.push_back(std::move(iso));
+            outMf4[mt] = std::move(data);
+            continue;
+        }
 
         for (int eIdx = 0; eIdx < ne; ++eIdx)
         {
@@ -557,7 +575,7 @@ bool loadEndfMf4Channels(const std::string &filename,
                 readPairsFromStream(inFile, 4, mt, n6, carry, dist.tabulatedPdf, line, hasLine);
             }
 
-            if (dist.incidentEnergyEv > 0.0 &&
+            if (dist.incidentEnergyEv >= 0.0 &&
                 (!dist.legendreCoeffs.empty() || !dist.tabulatedPdf.empty()))
             {
                 data.distributions.push_back(std::move(dist));
@@ -597,21 +615,29 @@ bool loadEndfMf6Channels(const std::string &filename,
     std::vector<double> rec;
     std::vector<std::pair<double, double>> dummyPairs;
 
-    while (std::getline(inFile, line))
+    while (true)
     {
-        if (!line.empty() && line.back() == '\r')
+        if (!hasLine)
         {
-            line.pop_back();
+            if (!std::getline(inFile, line))
+            {
+                break;
+            }
+            if (!line.empty() && line.back() == '\r')
+            {
+                line.pop_back();
+            }
+            hasLine = true;
         }
 
         int mf = 0;
         int mt = 0;
         if (!extractMfMt(line, mf, mt) || mf != 6 || requested.find(mt) == requested.end())
         {
+            hasLine = false;
             continue;
         }
 
-        hasLine = true;
         std::vector<double> headFloats = extractLineFloats(line);
         hasLine = false;
         carry.clear();
@@ -643,59 +669,93 @@ bool loadEndfMf6Channels(const std::string &filename,
                 prod.multiplicity = multPairs.front().second;
             }
 
-            if (!nextRecordInSection(inFile, 6, mt, carry, rec, line, hasLine))
-            {
-                break;
-            }
-
-            const int distNr = asInt(rec, 3, 0);
-            const int ne = asInt(rec, 4, 0);
-            readPairsFromStream(inFile, 6, mt, distNr, carry, dummyPairs, line, hasLine);
-
-            for (int eIdx = 0; eIdx < ne; ++eIdx)
+            if (prod.law == 2)
             {
                 if (!nextRecordInSection(inFile, 6, mt, carry, rec, line, hasLine))
                 {
                     break;
                 }
+                const int distNr = asInt(rec, 3, 0);
+                const int ne = asInt(rec, 4, 0);
+                readPairsFromStream(inFile, 6, mt, distNr, carry, dummyPairs, line, hasLine);
 
-                Mf6IncidentBlock block;
-                block.incidentEnergyEv = asDouble(rec, 1, 0.0);
-                const int naOrNl = asInt(rec, 3, 0);
-                const int nep = asInt(rec, 5, 0);
-
-                if (prod.law == 2)
+                for (int eIdx = 0; eIdx < ne; ++eIdx)
                 {
-                    Mf6OutgoingEntry entry;
-                    readFloatsFromStream(inFile, 6, mt, naOrNl, carry, entry.legendreCoeffs, line, hasLine);
-                    block.entries.push_back(std::move(entry));
-                }
-                else
-                {
-                    for (int epIdx = 0; epIdx < nep; ++epIdx)
+                    if (!nextRecordInSection(inFile, 6, mt, carry, rec, line, hasLine))
                     {
-                        std::vector<double> epHeader;
-                        if (!readFloatsFromStream(inFile, 6, mt, 2 + naOrNl, carry, epHeader, line, hasLine))
-                        {
-                            break;
-                        }
+                        break;
+                    }
+                    Mf6IncidentBlock block;
+                    block.incidentEnergyEv = asDouble(rec, 1, 0.0);
+                    const int nl = asInt(rec, 4, 0); // NW = NL for LAW=2
+                    Mf6OutgoingEntry entry;
+                    readFloatsFromStream(inFile, 6, mt, nl, carry, entry.legendreCoeffs, line, hasLine);
+                    if (block.incidentEnergyEv >= 0.0 && !entry.legendreCoeffs.empty())
+                    {
+                        block.entries.push_back(std::move(entry));
+                        prod.blocks.push_back(std::move(block));
+                    }
+                }
+            }
+            else if (prod.law == 1)
+            {
+                if (!nextRecordInSection(inFile, 6, mt, carry, rec, line, hasLine))
+                {
+                    break;
+                }
+                const int distNr = asInt(rec, 3, 0);
+                const int ne = asInt(rec, 4, 0);
+                readPairsFromStream(inFile, 6, mt, distNr, carry, dummyPairs, line, hasLine);
+
+                for (int eIdx = 0; eIdx < ne; ++eIdx)
+                {
+                    if (!nextRecordInSection(inFile, 6, mt, carry, rec, line, hasLine))
+                    {
+                        break;
+                    }
+                    Mf6IncidentBlock block;
+                    block.incidentEnergyEv = asDouble(rec, 1, 0.0);
+                    const int na = asInt(rec, 3, 0);
+                    const int nw = asInt(rec, 4, 0);
+                    const int nep = asInt(rec, 5, 0);
+
+                    std::vector<double> rawWords;
+                    readFloatsFromStream(inFile, 6, mt, nw, carry, rawWords, line, hasLine);
+
+                    const std::size_t stride = static_cast<std::size_t>(std::max(1, 1 + na));
+                    const std::size_t count =
+                        (nep > 0) ? std::min<std::size_t>(static_cast<std::size_t>(nep),
+                                                          rawWords.size() / stride)
+                                  : (rawWords.size() / stride);
+
+                    for (std::size_t i = 0; i < count; ++i)
+                    {
                         Mf6OutgoingEntry entry;
-                        entry.outgoingEnergyEv = epHeader.empty() ? 0.0 : epHeader[0];
-                        for (std::size_t c = 1; c < epHeader.size(); ++c)
+                        entry.outgoingEnergyEv = rawWords[i * stride];
+                        for (std::size_t c = 1; c < stride && (i * stride + c) < rawWords.size(); ++c)
                         {
-                            entry.legendreCoeffs.push_back(epHeader[c]);
+                            entry.legendreCoeffs.push_back(rawWords[i * stride + c]);
                         }
                         if (entry.outgoingEnergyEv >= 0.0)
                         {
                             block.entries.push_back(std::move(entry));
                         }
                     }
-                }
 
-                if (block.incidentEnergyEv > 0.0 && !block.entries.empty())
-                {
-                    prod.blocks.push_back(std::move(block));
+                    if (block.incidentEnergyEv >= 0.0 && !block.entries.empty())
+                    {
+                        prod.blocks.push_back(std::move(block));
+                    }
                 }
+            }
+            else
+            {
+                Mf6IncidentBlock block;
+                block.incidentEnergyEv = 1.0e-5;
+                Mf6OutgoingEntry entry;
+                entry.outgoingEnergyEv = 0.0;
+                block.entries.push_back(std::move(entry));
+                prod.blocks.push_back(std::move(block));
             }
 
             if (!prod.blocks.empty())

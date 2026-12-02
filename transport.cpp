@@ -11,10 +11,10 @@ namespace
     constexpr double kEvToMev = 1.0e-6;
     constexpr double kBarnsToCm2 = 1.0e-24;
 
-    std::uniform_real_distribution<double> &unitDist()
+    double rand01(std::mt19937_64 &rng)
     {
-        static std::uniform_real_distribution<double> d(0.0, 1.0);
-        return d;
+        std::uniform_real_distribution<double> d(0.0, 1.0);
+        return d(rng);
     }
 
     double evalLegendre(int l, double mu)
@@ -66,7 +66,7 @@ namespace
 
         if (accum <= 0.0 || !std::isfinite(accum))
         {
-            return 2.0 * unitDist()(rng) - 1.0;
+            return 2.0 * rand01(rng) - 1.0;
         }
 
         for (double &v : cdf)
@@ -75,7 +75,7 @@ namespace
         }
         cdf.back() = 1.0;
 
-        const double u = unitDist()(rng);
+        const double u = rand01(rng);
         const auto it = std::lower_bound(cdf.begin(), cdf.end(), u);
         if (it == cdf.begin())
         {
@@ -99,7 +99,7 @@ namespace
     {
         if (pdfTable.size() < 2)
         {
-            return 2.0 * unitDist()(rng) - 1.0;
+            return 2.0 * rand01(rng) - 1.0;
         }
 
         std::vector<double> cdf(pdfTable.size(), 0.0);
@@ -119,7 +119,7 @@ namespace
 
         if (total <= 0.0 || !std::isfinite(total))
         {
-            return 2.0 * unitDist()(rng) - 1.0;
+            return 2.0 * rand01(rng) - 1.0;
         }
 
         for (double &v : cdf)
@@ -128,7 +128,7 @@ namespace
         }
         cdf.back() = 1.0;
 
-        const double u = unitDist()(rng);
+        const double u = rand01(rng);
         const auto it = std::lower_bound(cdf.begin(), cdf.end(), u);
         if (it == cdf.begin())
         {
@@ -165,7 +165,7 @@ namespace
         {
             return sampleFromTabulatedMu(entry.tabulatedPdf, rng);
         }
-        return 2.0 * unitDist()(rng) - 1.0;
+        return 2.0 * rand01(rng) - 1.0;
     }
 
     double sampleMf4Mu(const Mf4AngularData &data, double energyEv, std::mt19937_64 &rng)
@@ -173,7 +173,7 @@ namespace
         const auto &dists = data.distributions;
         if (dists.empty())
         {
-            return 2.0 * unitDist()(rng) - 1.0;
+            return 2.0 * rand01(rng) - 1.0;
         }
 
         if (energyEv <= dists.front().incidentEnergyEv)
@@ -209,7 +209,7 @@ namespace
         const double eHi = dists[hiIdx].incidentEnergyEv;
         const double wHi = (eHi > eLo) ? std::clamp((energyEv - eLo) / (eHi - eLo), 0.0, 1.0) : 0.0;
 
-        const std::size_t chosenIdx = (unitDist()(rng) < wHi) ? hiIdx : loIdx;
+        const std::size_t chosenIdx = (rand01(rng) < wHi) ? hiIdx : loIdx;
         return sampleSingleMf4Entry(data, dists[chosenIdx], rng);
     }
 
@@ -217,7 +217,7 @@ namespace
     {
         const double clampedMu = std::clamp(muLocal, -1.0, 1.0);
         const double sinTheta = std::sqrt(std::max(0.0, 1.0 - clampedMu * clampedMu));
-        const double phi = 2.0 * kPi * unitDist()(rng);
+        const double phi = 2.0 * kPi * rand01(rng);
         const double muSlab = clampedMu * static_cast<double>(currentDir) +
                               sinTheta * std::cos(phi);
         return (muSlab >= 0.0) ? 1 : -1;
@@ -228,7 +228,7 @@ namespace
                                       double &outMu,
                                       std::mt19937_64 &rng)
     {
-        outMu = 2.0 * unitDist()(rng) - 1.0;
+        outMu = 2.0 * rand01(rng) - 1.0;
         const double incEv = incidentEnergyMev * kMevToEv;
 
         for (const auto &prod : mf6Data.products)
@@ -284,7 +284,7 @@ namespace
                 std::size_t pick = 0;
                 if (sumW > 0.0)
                 {
-                    double r = unitDist()(rng) * sumW;
+                    double r = rand01(rng) * sumW;
                     for (std::size_t i = 0; i < weights.size(); ++i)
                     {
                         r -= weights[i];
@@ -311,29 +311,61 @@ namespace
             }
         }
 
-        const double u = std::clamp(unitDist()(rng), 1.0e-6, 1.0);
+        const double u = std::clamp(rand01(rng), 1.0e-6, 1.0);
         return std::max(0.0, incidentEnergyMev * (-0.5 * std::log(u)));
     }
 
-    double estimateInelasticExcitationMev(int mt)
+    double estimateInelasticExcitationMev(int mt, double targetMassA)
     {
         if (mt == 51)
         {
-            return 4.4389; // C-12 first excited state; below threshold on other nuclides if larger than E
+            return (targetMassA < 20.0) ? 4.4389 : 0.8468;
         }
         return 0.0;
+    }
+
+    void twoBodyFromCm(double eLabInMev,
+                       double ePrimeCmMev,
+                       double massA,
+                       double muCm,
+                       double &outELabMev,
+                       double &outMuLab)
+    {
+        const double safeEIn = std::max(0.0, eLabInMev);
+        const double safeEPrimeCm = std::max(0.0, ePrimeCmMev);
+        const double safeA = std::max(1.0, massA);
+        const double clampedMuCm = std::clamp(muCm, -1.0, 1.0);
+
+        const double invMassSum = 1.0 / (safeA + 1.0);
+
+        const double vCm = std::sqrt(2.0 * safeEIn) * invMassSum;
+        const double vOutCm = safeA * std::sqrt(2.0 * safeEPrimeCm) * invMassSum;
+
+        const double vOutLabSq =
+            std::max(0.0, vOutCm * vOutCm + vCm * vCm + 2.0 * vOutCm * vCm * clampedMuCm);
+        outELabMev = 0.5 * vOutLabSq;
+
+        const double vOutLab = std::sqrt(vOutLabSq);
+        if (vOutLab > 1.0e-15)
+        {
+            outMuLab = std::clamp((vOutCm * clampedMuCm + vCm) / vOutLab, -1.0, 1.0);
+        }
+        else
+        {
+            outMuLab = clampedMuCm;
+        }
     }
 } // namespace
 
 double sampleFreePath(double sigmaTotal, std::mt19937_64 &rng)
 {
-    double r = 1.0 - unitDist()(rng);
+    double r = 1.0 - rand01(rng);
     return -std::log(r) / sigmaTotal;
 }
 
 CollisionType handleCollision(double sigmaAbs, double sigmaTotal, std::mt19937_64 &rng)
 {
-    double u = unitDist()(rng);
+    double u = rand01(rng);
 
     if (u < sigmaAbs / sigmaTotal)
     {
@@ -423,7 +455,7 @@ StepOutcome stepNeutron(double &position,
             const double safeMassA = (targetMassA > 0.0) ? targetMassA : 3.016;
             const double ratio = (safeMassA - 1.0) / (safeMassA + 1.0);
             const double alpha = ratio * ratio;
-            const double xi = unitDist()(rng);
+            const double xi = rand01(rng);
             neutronEnergy *= (alpha + xi * (1.0 - alpha));
             direction *= -1;
             return StepOutcome::Scattered;
@@ -498,7 +530,7 @@ MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
         return result;
     }
 
-    double draw = unitDist()(rng) * totalSigma;
+    double draw = rand01(rng) * totalSigma;
     int chosenMt = channelSigmas.front().first;
     for (const auto &ch : channelSigmas)
     {
@@ -516,7 +548,7 @@ MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
         return result;
     }
 
-    double muSampled = 2.0 * unitDist()(rng) - 1.0;
+    double muSampled = 2.0 * rand01(rng) - 1.0;
     bool hasMf4Mu = false;
     if (useMf4Angles)
     {
@@ -541,7 +573,7 @@ MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
 
             if (chosenMt == n2nMt)
             {
-                double secMu = 2.0 * unitDist()(rng) - 1.0;
+                double secMu = 2.0 * rand01(rng) - 1.0;
                 const double secEnergyMev =
                     sampleMf6OutgoingEnergyMev(mf6It->second, state.energyMeV, secMu, rng);
                 NeutronState sec{
@@ -556,14 +588,25 @@ MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
         }
     }
 
-    const double exMev = (chosenMt == 2) ? 0.0 : estimateInelasticExcitationMev(chosenMt);
-    const double availableCmMev =
-        (state.energyMeV * safeMassA) / (safeMassA + 1.0) - exMev;
-
-    if (availableCmMev <= 0.0)
+    if (chosenMt == 5)
     {
-        result.primary.energyMeV = 0.0;
         result.outcome = StepOutcome::Absorbed;
+        return result;
+    }
+
+    const double exMev = (chosenMt == 2) ? 0.0 : estimateInelasticExcitationMev(chosenMt, safeMassA);
+    const double eCmInMev = (state.energyMeV * safeMassA) / (safeMassA + 1.0);
+    const double ePrimeCmMev = eCmInMev - exMev;
+
+    if (ePrimeCmMev <= 0.0)
+    {
+        const double muCmEl = hasMf4Mu ? muSampled : (2.0 * rand01(rng) - 1.0);
+        double eLabEl = 0.0;
+        double muLabEl = 1.0;
+        twoBodyFromCm(state.energyMeV, eCmInMev, safeMassA, muCmEl, eLabEl, muLabEl);
+        result.primary.energyMeV = std::clamp(eLabEl, 0.0, state.energyMeV);
+        result.primary.direction = projectDirection1D(state.direction, muLabEl, rng);
+        result.outcome = StepOutcome::Scattered;
         return result;
     }
 
@@ -572,25 +615,18 @@ MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
 
     if (lct == 2 || !hasMf4Mu)
     {
-        const double muCm = muSampled;
-        const double ePrimeCmMev = availableCmMev;
-        const double vRelFactor =
-            std::sqrt(ePrimeCmMev / std::max(1.0e-12, state.energyMeV)) / safeMassA;
-        const double denom = std::sqrt(std::max(1.0e-12, 1.0 + 2.0 * vRelFactor * muCm + vRelFactor * vRelFactor));
-        muLab = std::clamp((muCm + vRelFactor) / denom, -1.0, 1.0);
-
-        const double eLabOut =
-            (state.energyMeV / ((safeMassA + 1.0) * (safeMassA + 1.0))) *
-            (safeMassA * safeMassA + 1.0 + 2.0 * safeMassA * muCm);
+        double eLabOut = 0.0;
+        twoBodyFromCm(state.energyMeV, ePrimeCmMev, safeMassA, muSampled, eLabOut, muLab);
         result.primary.energyMeV = std::clamp(eLabOut, 0.0, std::max(0.0, state.energyMeV - exMev));
     }
     else
     {
-        const double ratio = (safeMassA - 1.0) / (safeMassA + 1.0);
-        const double alpha = ratio * ratio;
-        const double frac = 0.5 * ((1.0 + alpha) + (1.0 - alpha) * muLab);
+        const double clampedMu = std::clamp(muLab, -1.0, 1.0);
+        const double disc = std::max(0.0, clampedMu * clampedMu + safeMassA * safeMassA - 1.0);
+        const double ratio = (clampedMu + std::sqrt(disc)) / (safeMassA + 1.0);
+        const double eElasticLab = state.energyMeV * ratio * ratio;
         result.primary.energyMeV =
-            std::clamp(state.energyMeV * frac - exMev, 0.0, state.energyMeV);
+            std::clamp(eElasticLab - exMev, 0.0, std::max(0.0, state.energyMeV - exMev));
     }
 
     result.primary.direction = projectDirection1D(state.direction, muLab, rng);
