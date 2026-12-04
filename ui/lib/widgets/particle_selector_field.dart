@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/app_palette.dart';
+import 'package:ui/services/simulation_runner.dart';
 
 import '../data/isotope_data.dart';
 import '../data/periodic_table_data.dart';
-import '../main.dart' show resolveRepoRelativePath;
 import 'periodic_table_picker.dart';
 
 class ParticleSelectorField extends StatelessWidget {
