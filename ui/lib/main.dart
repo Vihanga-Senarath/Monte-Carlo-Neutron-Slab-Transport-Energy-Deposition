@@ -1,8 +1,9 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:ui/theme/app_theme.dart';
 
 import 'ffi/engine_ffi.dart';
 import 'models/sim_result.dart';
@@ -86,7 +87,7 @@ class NeutronTransportApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Neutron Slab Transport',
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+      theme: buildAppTheme(),
       home: const SimulationDashboardPage(),
     );
   }
