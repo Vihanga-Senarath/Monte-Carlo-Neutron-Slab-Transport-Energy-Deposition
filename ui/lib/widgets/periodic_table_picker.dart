@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:ui/app_palette.dart';
 import 'package:ui/enums/element_category.dart';
 import 'package:ui/theme/element_category_style.dart';
+import 'package:ui/widgets/periodic_table_element.dart';
 
 import '../data/isotope_data.dart';
 import '../data/periodic_table_data.dart';
@@ -204,14 +204,10 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
                         final el = filtered[index];
-                        return _NeoBrutalElementTile(
+                        return PeriodicTableElementTile(
                           element: el,
                           isCurrent:
                               el.atomicNumber == widget.initialAtomicNumber,
-                          hasCatalogIsotopes:
-                              IsotopeCatalogData.forAtomicNumber(
-                                el.atomicNumber,
-                              ).isNotEmpty,
                           onTap: () => Navigator.of(context).pop(el),
                         );
                       },
@@ -262,15 +258,11 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
                                 if (el == null) {
                                   return const SizedBox.shrink();
                                 }
-                                return _NeoBrutalElementTile(
+                                return PeriodicTableElementTile(
                                   element: el,
                                   isCurrent:
                                       el.atomicNumber ==
                                       widget.initialAtomicNumber,
-                                  hasCatalogIsotopes:
-                                      IsotopeCatalogData.forAtomicNumber(
-                                        el.atomicNumber,
-                                      ).isNotEmpty,
                                   onTap: () => Navigator.of(context).pop(el),
                                 );
                               },
@@ -279,96 +271,6 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
                         );
                       },
                     ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NeoBrutalElementTile extends StatelessWidget {
-  const _NeoBrutalElementTile({
-    required this.element,
-    required this.isCurrent,
-    required this.hasCatalogIsotopes,
-    required this.onTap,
-  });
-
-  final PeriodicElementData element;
-  final bool isCurrent;
-  final bool hasCatalogIsotopes;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final simColors = theme.extension<SimulationColors>()!;
-    final borderInk = colorScheme.onSurface;
-    final fill = element.category.neoBrutalistFill(colorScheme);
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(
-            color: isCurrent ? simColors.primaryPath : borderInk,
-            width: isCurrent ? 3 : 2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: borderInk,
-              offset: const Offset(2.5, 2.5),
-              blurRadius: 0,
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${element.atomicNumber}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: borderInk,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (hasCatalogIsotopes)
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: borderInk,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-              ],
-            ),
-            Center(
-              child: Text(
-                element.symbol,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: borderInk,
-                ),
-              ),
-            ),
-            Text(
-              element.name,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: borderInk,
-                fontWeight: FontWeight.w600,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
