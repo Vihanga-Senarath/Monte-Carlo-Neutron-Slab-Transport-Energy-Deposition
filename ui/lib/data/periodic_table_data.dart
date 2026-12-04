@@ -1,5 +1,5 @@
-
 import 'package:material_ui/material_ui.dart';
+import 'package:ui/enums/element_category.dart';
 
 @immutable
 class PeriodicElementData {
@@ -10,6 +10,7 @@ class PeriodicElementData {
     required this.atomicWeight,
     required this.period,
     required this.group,
+    required this.category,
     this.isLanthanide = false,
     this.isActinide = false,
   });
@@ -20,6 +21,7 @@ class PeriodicElementData {
   final double atomicWeight;
   final int period;
   final int group;
+  final ElementCategory category;
   final bool isLanthanide;
   final bool isActinide;
 }
@@ -34,6 +36,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 1.008,
       period: 1,
       group: 1,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 2,
@@ -42,6 +45,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 4.0026,
       period: 1,
       group: 18,
+      category: ElementCategory.nobleGas,
     ),
 
     // Period 2
@@ -52,6 +56,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 6.94,
       period: 2,
       group: 1,
+      category: ElementCategory.alkaliMetal,
     ),
     PeriodicElementData(
       atomicNumber: 4,
@@ -60,6 +65,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 9.0122,
       period: 2,
       group: 2,
+      category: ElementCategory.alkalineEarthMetal,
     ),
     PeriodicElementData(
       atomicNumber: 5,
@@ -68,6 +74,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 10.81,
       period: 2,
       group: 13,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 6,
@@ -76,6 +83,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 12.011,
       period: 2,
       group: 14,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 7,
@@ -84,6 +92,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 14.007,
       period: 2,
       group: 15,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 8,
@@ -92,6 +101,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 15.999,
       period: 2,
       group: 16,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 9,
@@ -100,6 +110,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 18.998,
       period: 2,
       group: 17,
+      category: ElementCategory.halogen,
     ),
     PeriodicElementData(
       atomicNumber: 10,
@@ -108,6 +119,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 20.180,
       period: 2,
       group: 18,
+      category: ElementCategory.nobleGas,
     ),
 
     // Period 3
@@ -118,6 +130,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 22.990,
       period: 3,
       group: 1,
+      category: ElementCategory.alkaliMetal,
     ),
     PeriodicElementData(
       atomicNumber: 12,
@@ -126,6 +139,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 24.305,
       period: 3,
       group: 2,
+      category: ElementCategory.alkalineEarthMetal,
     ),
     PeriodicElementData(
       atomicNumber: 13,
@@ -134,6 +148,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 26.982,
       period: 3,
       group: 13,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 14,
@@ -142,6 +157,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 28.085,
       period: 3,
       group: 14,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 15,
@@ -150,6 +166,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 30.974,
       period: 3,
       group: 15,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 16,
@@ -158,6 +175,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 32.06,
       period: 3,
       group: 16,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 17,
@@ -166,6 +184,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 35.45,
       period: 3,
       group: 17,
+      category: ElementCategory.halogen,
     ),
     PeriodicElementData(
       atomicNumber: 18,
@@ -174,6 +193,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 39.948,
       period: 3,
       group: 18,
+      category: ElementCategory.nobleGas,
     ),
 
     // Period 4
@@ -184,6 +204,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 39.098,
       period: 4,
       group: 1,
+      category: ElementCategory.alkaliMetal,
     ),
     PeriodicElementData(
       atomicNumber: 20,
@@ -192,6 +213,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 40.078,
       period: 4,
       group: 2,
+      category: ElementCategory.alkalineEarthMetal,
     ),
     PeriodicElementData(
       atomicNumber: 21,
@@ -200,6 +222,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 44.956,
       period: 4,
       group: 3,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 22,
@@ -208,6 +231,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 47.867,
       period: 4,
       group: 4,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 23,
@@ -216,6 +240,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 50.942,
       period: 4,
       group: 5,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 24,
@@ -224,6 +249,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 51.996,
       period: 4,
       group: 6,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 25,
@@ -232,6 +258,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 54.938,
       period: 4,
       group: 7,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 26,
@@ -240,6 +267,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 55.845,
       period: 4,
       group: 8,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 27,
@@ -248,6 +276,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 58.933,
       period: 4,
       group: 9,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 28,
@@ -256,6 +285,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 58.693,
       period: 4,
       group: 10,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 29,
@@ -264,6 +294,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 63.546,
       period: 4,
       group: 11,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 30,
@@ -272,6 +303,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 65.38,
       period: 4,
       group: 12,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 31,
@@ -280,6 +312,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 69.723,
       period: 4,
       group: 13,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 32,
@@ -288,6 +321,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 72.630,
       period: 4,
       group: 14,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 33,
@@ -296,6 +330,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 74.922,
       period: 4,
       group: 15,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 34,
@@ -304,6 +339,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 78.971,
       period: 4,
       group: 16,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 35,
@@ -312,6 +348,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 79.904,
       period: 4,
       group: 17,
+      category: ElementCategory.halogen,
     ),
     PeriodicElementData(
       atomicNumber: 36,
@@ -320,6 +357,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 83.798,
       period: 4,
       group: 18,
+      category: ElementCategory.nobleGas,
     ),
 
     // Period 5
@@ -330,6 +368,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 85.468,
       period: 5,
       group: 1,
+      category: ElementCategory.alkaliMetal,
     ),
     PeriodicElementData(
       atomicNumber: 38,
@@ -338,6 +377,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 87.62,
       period: 5,
       group: 2,
+      category: ElementCategory.alkalineEarthMetal,
     ),
     PeriodicElementData(
       atomicNumber: 39,
@@ -346,6 +386,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 88.906,
       period: 5,
       group: 3,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 40,
@@ -354,6 +395,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 91.224,
       period: 5,
       group: 4,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 41,
@@ -362,6 +404,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 92.906,
       period: 5,
       group: 5,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 42,
@@ -370,6 +413,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 95.95,
       period: 5,
       group: 6,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 43,
@@ -378,6 +422,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 98.0,
       period: 5,
       group: 7,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 44,
@@ -386,6 +431,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 101.07,
       period: 5,
       group: 8,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 45,
@@ -394,6 +440,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 102.91,
       period: 5,
       group: 9,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 46,
@@ -402,6 +449,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 106.42,
       period: 5,
       group: 10,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 47,
@@ -410,6 +458,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 107.87,
       period: 5,
       group: 11,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 48,
@@ -418,6 +467,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 112.41,
       period: 5,
       group: 12,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 49,
@@ -426,6 +476,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 114.82,
       period: 5,
       group: 13,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 50,
@@ -434,6 +485,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 118.71,
       period: 5,
       group: 14,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 51,
@@ -442,6 +494,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 121.76,
       period: 5,
       group: 15,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 52,
@@ -450,6 +503,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 127.60,
       period: 5,
       group: 16,
+      category: ElementCategory.otherNonmetal,
     ),
     PeriodicElementData(
       atomicNumber: 53,
@@ -458,6 +512,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 126.90,
       period: 5,
       group: 17,
+      category: ElementCategory.halogen,
     ),
     PeriodicElementData(
       atomicNumber: 54,
@@ -466,6 +521,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 131.29,
       period: 5,
       group: 18,
+      category: ElementCategory.nobleGas,
     ),
 
     // Period 6 (Group 3 + Lanthanides 57-71 + Groups 4-18)
@@ -476,6 +532,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 132.91,
       period: 6,
       group: 1,
+      category: ElementCategory.alkaliMetal,
     ),
     PeriodicElementData(
       atomicNumber: 56,
@@ -484,6 +541,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 137.33,
       period: 6,
       group: 2,
+      category: ElementCategory.alkalineEarthMetal,
     ),
     PeriodicElementData(
       atomicNumber: 57,
@@ -492,6 +550,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 138.91,
       period: 6,
       group: 3,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -501,6 +560,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 140.12,
       period: 6,
       group: 4,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -510,6 +570,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 140.91,
       period: 6,
       group: 5,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -519,6 +580,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 144.24,
       period: 6,
       group: 6,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -528,6 +590,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 145.0,
       period: 6,
       group: 7,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -537,6 +600,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 150.36,
       period: 6,
       group: 8,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -546,6 +610,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 151.96,
       period: 6,
       group: 9,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -555,6 +620,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 157.25,
       period: 6,
       group: 10,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -564,6 +630,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 158.93,
       period: 6,
       group: 11,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -573,6 +640,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 162.50,
       period: 6,
       group: 12,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -582,6 +650,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 164.93,
       period: 6,
       group: 13,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -591,6 +660,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 167.26,
       period: 6,
       group: 14,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -600,6 +670,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 168.93,
       period: 6,
       group: 15,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -609,6 +680,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 173.05,
       period: 6,
       group: 16,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -618,6 +690,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 174.97,
       period: 6,
       group: 17,
+      category: ElementCategory.lanthanoid,
       isLanthanide: true,
     ),
     PeriodicElementData(
@@ -627,6 +700,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 178.49,
       period: 6,
       group: 4,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 73,
@@ -635,6 +709,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 180.95,
       period: 6,
       group: 5,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 74,
@@ -643,6 +718,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 183.84,
       period: 6,
       group: 6,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 75,
@@ -651,6 +727,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 186.21,
       period: 6,
       group: 7,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 76,
@@ -659,6 +736,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 190.23,
       period: 6,
       group: 8,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 77,
@@ -667,6 +745,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 192.22,
       period: 6,
       group: 9,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 78,
@@ -675,6 +754,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 195.08,
       period: 6,
       group: 10,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 79,
@@ -683,6 +763,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 196.97,
       period: 6,
       group: 11,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 80,
@@ -691,6 +772,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 200.59,
       period: 6,
       group: 12,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 81,
@@ -699,6 +781,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 204.38,
       period: 6,
       group: 13,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 82,
@@ -707,6 +790,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 207.2,
       period: 6,
       group: 14,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 83,
@@ -715,6 +799,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 208.98,
       period: 6,
       group: 15,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 84,
@@ -723,6 +808,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 209.0,
       period: 6,
       group: 16,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 85,
@@ -731,6 +817,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 210.0,
       period: 6,
       group: 17,
+      category: ElementCategory.halogen,
     ),
     PeriodicElementData(
       atomicNumber: 86,
@@ -739,6 +826,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 222.0,
       period: 6,
       group: 18,
+      category: ElementCategory.nobleGas,
     ),
 
     // Period 7 (Group 3 + Actinides 89-103 + Groups 4-18)
@@ -749,6 +837,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 223.0,
       period: 7,
       group: 1,
+      category: ElementCategory.alkaliMetal,
     ),
     PeriodicElementData(
       atomicNumber: 88,
@@ -757,6 +846,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 226.0,
       period: 7,
       group: 2,
+      category: ElementCategory.alkalineEarthMetal,
     ),
     PeriodicElementData(
       atomicNumber: 89,
@@ -765,6 +855,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 227.0,
       period: 7,
       group: 3,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -774,6 +865,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 232.04,
       period: 7,
       group: 4,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -783,6 +875,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 231.04,
       period: 7,
       group: 5,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -792,6 +885,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 238.03,
       period: 7,
       group: 6,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -801,6 +895,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 237.0,
       period: 7,
       group: 7,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -810,6 +905,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 244.0,
       period: 7,
       group: 8,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -819,6 +915,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 243.0,
       period: 7,
       group: 9,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -828,6 +925,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 247.0,
       period: 7,
       group: 10,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -837,6 +935,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 247.0,
       period: 7,
       group: 11,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -846,6 +945,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 251.0,
       period: 7,
       group: 12,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -855,6 +955,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 252.0,
       period: 7,
       group: 13,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -864,6 +965,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 257.0,
       period: 7,
       group: 14,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -873,6 +975,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 258.0,
       period: 7,
       group: 15,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -882,6 +985,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 259.0,
       period: 7,
       group: 16,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -891,6 +995,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 266.0,
       period: 7,
       group: 17,
+      category: ElementCategory.actinoid,
       isActinide: true,
     ),
     PeriodicElementData(
@@ -900,6 +1005,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 267.0,
       period: 7,
       group: 4,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 105,
@@ -908,6 +1014,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 268.0,
       period: 7,
       group: 5,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 106,
@@ -916,6 +1023,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 269.0,
       period: 7,
       group: 6,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 107,
@@ -924,6 +1032,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 270.0,
       period: 7,
       group: 7,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 108,
@@ -932,6 +1041,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 277.0,
       period: 7,
       group: 8,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 109,
@@ -940,6 +1050,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 278.0,
       period: 7,
       group: 9,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 110,
@@ -948,6 +1059,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 281.0,
       period: 7,
       group: 10,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 111,
@@ -956,6 +1068,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 282.0,
       period: 7,
       group: 11,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 112,
@@ -964,6 +1077,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 285.0,
       period: 7,
       group: 12,
+      category: ElementCategory.transitionMetal,
     ),
     PeriodicElementData(
       atomicNumber: 113,
@@ -972,6 +1086,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 286.0,
       period: 7,
       group: 13,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 114,
@@ -980,6 +1095,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 289.0,
       period: 7,
       group: 14,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 115,
@@ -988,6 +1104,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 290.0,
       period: 7,
       group: 15,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 116,
@@ -996,6 +1113,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 293.0,
       period: 7,
       group: 16,
+      category: ElementCategory.otherMetal,
     ),
     PeriodicElementData(
       atomicNumber: 117,
@@ -1004,6 +1122,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 294.0,
       period: 7,
       group: 17,
+      category: ElementCategory.halogen,
     ),
     PeriodicElementData(
       atomicNumber: 118,
@@ -1012,6 +1131,7 @@ abstract final class PeriodicTableData {
       atomicWeight: 294.0,
       period: 7,
       group: 18,
+      category: ElementCategory.nobleGas,
     ),
   ];
 }

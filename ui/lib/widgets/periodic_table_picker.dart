@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/app_palette.dart';
+import 'package:ui/enums/element_category.dart';
+import 'package:ui/theme/element_category_style.dart';
 
 import '../data/isotope_data.dart';
 import '../data/periodic_table_data.dart';
@@ -16,10 +18,14 @@ class PeriodicTablePicker extends StatefulWidget {
 class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
   String _query = '';
   bool _onlyWithCatalogIsotopes = false;
+  ElementCategory? _selectedCategory;
 
   List<PeriodicElementData> get _filtered {
     final q = _query.trim().toLowerCase();
     return PeriodicTableData.elements.where((el) {
+      if (_selectedCategory != null && el.category != _selectedCategory) {
+        return false;
+      }
       if (_onlyWithCatalogIsotopes &&
           IsotopeCatalogData.forAtomicNumber(el.atomicNumber).isEmpty) {
         return false;
@@ -27,9 +33,15 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
       if (q.isEmpty) return true;
       return el.symbol.toLowerCase().contains(q) ||
           el.name.toLowerCase().contains(q) ||
+          el.category.label.toLowerCase().contains(q) ||
           '${el.atomicNumber}' == q;
     }).toList();
   }
+
+  bool get _hasActiveFilters =>
+      _query.trim().isNotEmpty ||
+      _onlyWithCatalogIsotopes ||
+      _selectedCategory != null;
 
   PeriodicElementData? _elementAtGridSlot(int rowIndex, int colIndex) {
     final period = rowIndex + 1;
@@ -68,82 +80,131 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final simColors = theme.extension<SimulationColors>()!;
+    final borderInk = colorScheme.onSurface;
     final filtered = _filtered;
-    final useSearchGrid = _query.trim().isNotEmpty || _onlyWithCatalogIsotopes;
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Select Target Element'),
+        elevation: 0,
+        shape: Border(bottom: BorderSide(color: borderInk, width: 2.5)),
+        title: const Text(
+          'PERIODIC TABLE · SELECT ELEMENT',
+          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.6),
+        ),
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.close),
         ),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Row(
               children: [
                 SizedBox(
-                  width: 360,
+                  width: 340,
                   child: TextField(
                     decoration: InputDecoration(
-                      hintText:
-                          'Search symbol, name, or Z (e.g. Fe, Carbon, 26)',
+                      hintText: 'Search symbol, name, type, or Z...',
                       prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                      filled: true,
+                      fillColor: colorScheme.surface,
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(4),
+                        borderSide: BorderSide(color: borderInk, width: 2),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(4),
+                        borderSide: BorderSide(color: borderInk, width: 2.5),
                       ),
                     ),
                     onChanged: (value) => setState(() => _query = value),
                   ),
                 ),
+                const SizedBox(width: 12),
                 FilterChip(
                   label: const Text('Catalog Isotopes Only'),
                   selected: _onlyWithCatalogIsotopes,
-                  onSelected: (selected) {
-                    setState(() => _onlyWithCatalogIsotopes = selected);
-                  },
+                  side: BorderSide(color: borderInk, width: 2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  onSelected: (v) =>
+                      setState(() => _onlyWithCatalogIsotopes = v),
                 ),
-                _LegendItem(
-                  label: 'Current Element',
-                  fill: simColors.primaryPathSoft,
-                  border: simColors.primaryPath,
-                ),
-                _LegendItem(
-                  label: 'Isotopes in Catalog',
-                  fill: colorScheme.surface,
-                  border: simColors.gridLine,
-                ),
-                _LegendItem(
-                  label: 'Fallback Mass Only',
-                  fill: simColors.secondaryChannelSoft,
-                  border: simColors.secondaryChannel,
-                ),
+                if (_hasActiveFilters) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _query = '';
+                      _onlyWithCatalogIsotopes = false;
+                      _selectedCategory = null;
+                    }),
+                    child: const Text('Reset Filters'),
+                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: ElementCategory.values.map((category) {
+                final active = _selectedCategory == category;
+                final fill = category.neoBrutalistFill(colorScheme);
+                return InkWell(
+                  onTap: () => setState(() {
+                    _selectedCategory = active ? null : category;
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: fill,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: borderInk,
+                        width: active ? 2.5 : 1.75,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: borderInk,
+                          offset: Offset(active ? 3 : 2, active ? 3 : 2),
+                          blurRadius: 0,
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      category.label,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: borderInk,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
             Expanded(
-              child: useSearchGrid
+              child: _hasActiveFilters
                   ? GridView.builder(
                       gridDelegate:
                           const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 150,
-                            mainAxisExtent: 100,
+                            maxCrossAxisExtent: 155,
+                            mainAxisExtent: 104,
                             crossAxisSpacing: 10,
                             mainAxisSpacing: 10,
                           ),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
                         final el = filtered[index];
-                        return _ElementTile(
+                        return _NeoBrutalElementTile(
                           element: el,
                           isCurrent:
                               el.atomicNumber == widget.initialAtomicNumber,
@@ -201,7 +262,7 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
                                 if (el == null) {
                                   return const SizedBox.shrink();
                                 }
-                                return _ElementTile(
+                                return _NeoBrutalElementTile(
                                   element: el,
                                   isCurrent:
                                       el.atomicNumber ==
@@ -226,8 +287,8 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
   }
 }
 
-class _ElementTile extends StatelessWidget {
-  const _ElementTile({
+class _NeoBrutalElementTile extends StatelessWidget {
+  const _NeoBrutalElementTile({
     required this.element,
     required this.isCurrent,
     required this.hasCatalogIsotopes,
@@ -244,53 +305,67 @@ class _ElementTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final simColors = theme.extension<SimulationColors>()!;
+    final borderInk = colorScheme.onSurface;
+    final fill = element.category.neoBrutalistFill(colorScheme);
 
-    final fillColor = isCurrent
-        ? simColors.primaryPathSoft
-        : hasCatalogIsotopes
-        ? colorScheme.surface
-        : simColors.secondaryChannelSoft;
-
-    final borderColor = isCurrent
-        ? simColors.primaryPath
-        : hasCatalogIsotopes
-        ? simColors.gridLine
-        : simColors.secondaryChannel;
-
-    return InkWell(
+    return GestureDetector(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
-          color: fillColor,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: borderColor, width: isCurrent ? 2 : 1),
+          color: fill,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(
+            color: isCurrent ? simColors.primaryPath : borderInk,
+            width: isCurrent ? 3 : 2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: borderInk,
+              offset: const Offset(2.5, 2.5),
+              blurRadius: 0,
+            ),
+          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${element.atomicNumber}',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${element.atomicNumber}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: borderInk,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (hasCatalogIsotopes)
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: borderInk,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ],
             ),
             Center(
               child: Text(
                 element.symbol,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w900,
+                  color: borderInk,
                 ),
               ),
             ),
             Text(
               element.name,
               style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+                color: borderInk,
+                fontWeight: FontWeight.w600,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -298,43 +373,6 @@ class _ElementTile extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({
-    required this.label,
-    required this.fill,
-    required this.border,
-  });
-
-  final String label;
-  final Color fill;
-  final Color border;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: fill,
-            border: Border.all(color: border),
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: colorScheme.onSurface),
-        ),
-      ],
     );
   }
 }
