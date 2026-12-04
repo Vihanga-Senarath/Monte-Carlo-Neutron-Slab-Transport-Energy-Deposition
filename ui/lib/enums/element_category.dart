@@ -2,6 +2,7 @@ enum ElementCategory {
   alkaliMetal('Alkali metals'),
   alkalineEarthMetal('Alkaline-earth metals'),
   transitionMetal('Transition metals'),
+  metalloid('Metalloids'),
   otherMetal('Other metals'),
   otherNonmetal('Other nonmetals'),
   halogen('Halogens'),
