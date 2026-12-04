@@ -5,8 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:ui/app_palette.dart';
 
+import 'data/isotope_data.dart';
+import 'data/periodic_table_data.dart';
 import 'ffi/engine_ffi.dart';
-import 'models/nuclide_catalog.dart';
 import 'models/sim_result.dart';
 import 'theme/app_theme.dart';
 import 'widgets/particle_selector_field.dart';
@@ -112,14 +113,27 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   final _densityCtrl = TextEditingController(text: '1e23');
   final _massCtrl = TextEditingController(text: '55.935');
 
-  NuclideOption _selectedNuclide = NuclideCatalog.findByPathOrDefault(
-    'endf_files/n-026_Fe_056.endf',
+  PeriodicElementData _selectedElement = PeriodicTableData.elements.firstWhere(
+    (el) => el.atomicNumber == 26,
   );
+  late IsotopeData _selectedIsotope;
+
   bool _useMf4 = true;
   bool _useMf6 = true;
   bool _isRunning = false;
   SimResult? _result;
   String? _exceptionMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIsotope = IsotopeCatalogData.defaultForElement(
+      atomicNumber: _selectedElement.atomicNumber,
+      symbol: _selectedElement.symbol,
+      fallbackAtomicWeight: _selectedElement.atomicWeight,
+    );
+    _massCtrl.text = _selectedIsotope.atomicMassA.toString();
+  }
 
   @override
   void dispose() {
@@ -132,7 +146,36 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
     super.dispose();
   }
 
+  void _handleElementChanged(PeriodicElementData pickedElement) {
+    final isotopes = IsotopeCatalogData.forAtomicNumber(
+      pickedElement.atomicNumber,
+    );
+    final chosenIsotope = isotopes.isNotEmpty
+        ? isotopes.first
+        : IsotopeData(
+            atomicNumber: pickedElement.atomicNumber,
+            symbol: pickedElement.symbol,
+            massNumber: pickedElement.atomicWeight.round(),
+            atomicMassA: pickedElement.atomicWeight,
+            hasEndfEvaluation: false,
+          );
+
+    setState(() {
+      _selectedElement = pickedElement;
+      _selectedIsotope = chosenIsotope;
+      _massCtrl.text = chosenIsotope.atomicMassA.toString();
+    });
+  }
+
+  void _handleIsotopeChanged(IsotopeData pickedIsotope) {
+    setState(() {
+      _selectedIsotope = pickedIsotope;
+      _massCtrl.text = pickedIsotope.atomicMassA.toString();
+    });
+  }
+
   Future<void> _runSimulation() async {
+    final endfPath = _selectedIsotope.buildEndfFilePath();
     final config = SimConfigInput(
       numNeutrons: int.tryParse(_neutronsCtrl.text) ?? 100000,
       slabThicknessCm: double.tryParse(_thicknessCtrl.text) ?? 10.0,
@@ -140,10 +183,10 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
       initialEnergyMev: double.tryParse(_energyCtrl.text) ?? 14.0,
       numberDensityCm3: double.tryParse(_densityCtrl.text) ?? 1e23,
       targetMassA:
-          double.tryParse(_massCtrl.text) ?? _selectedNuclide.atomicMassA,
+          double.tryParse(_massCtrl.text) ?? _selectedIsotope.atomicMassA,
       useMf4Angles: _useMf4,
       useMf6Distributions: _useMf6,
-      endfFilePath: _selectedNuclide.endfFilePath,
+      endfFilePath: endfPath,
     );
 
     setState(() {
@@ -179,17 +222,14 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 340,
+              width: 350,
               child: ListView(
                 children: [
                   ParticleSelectorField(
-                    selected: _selectedNuclide,
-                    onSelected: (picked) {
-                      setState(() {
-                        _selectedNuclide = picked;
-                        _massCtrl.text = picked.atomicMassA.toString();
-                      });
-                    },
+                    selectedElement: _selectedElement,
+                    selectedIsotope: _selectedIsotope,
+                    onElementChanged: _handleElementChanged,
+                    onIsotopeChanged: _handleIsotopeChanged,
                   ),
                   const SizedBox(height: 12),
                   TextField(
