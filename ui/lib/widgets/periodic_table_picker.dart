@@ -82,6 +82,7 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
     final colorScheme = theme.colorScheme;
     final borderInk = colorScheme.onSurface;
     final filtered = _filtered;
+    const double toolbarHeight = 44;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -89,7 +90,7 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
         elevation: 0,
         shape: Border(bottom: BorderSide(color: borderInk, width: 2.5)),
         title: const Text(
-          'PERIODIC TABLE · SELECT ELEMENT',
+          'SELECT ELEMENT',
           style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.6),
         ),
         leading: IconButton(
@@ -103,13 +104,21 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
                   width: 340,
+                  height: toolbarHeight,
                   child: TextField(
+                    textAlignVertical: TextAlignVertical.center,
                     decoration: InputDecoration(
+                      isDense: true,
                       hintText: 'Search symbol, name, type, or Z...',
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       filled: true,
                       fillColor: colorScheme.surface,
                       enabledBorder: OutlineInputBorder(
@@ -125,25 +134,73 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                FilterChip(
-                  label: const Text('Catalog Isotopes Only'),
-                  selected: _onlyWithCatalogIsotopes,
-                  side: BorderSide(color: borderInk, width: 2),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(4),
+                SizedBox(
+                  height: toolbarHeight - 6,
+                  child: InkWell(
+                    onTap: () => setState(
+                      () =>
+                          _onlyWithCatalogIsotopes = !_onlyWithCatalogIsotopes,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _onlyWithCatalogIsotopes
+                            ? colorScheme.primaryContainer
+                            : colorScheme.surface,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: borderInk, width: 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: borderInk,
+                            offset: const Offset(2.5, 2.5),
+                            blurRadius: 0,
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_onlyWithCatalogIsotopes) ...[
+                            Icon(Icons.check, size: 18, color: borderInk),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            'Catalog Isotopes Only',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: borderInk,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  onSelected: (v) =>
-                      setState(() => _onlyWithCatalogIsotopes = v),
                 ),
                 if (_hasActiveFilters) ...[
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _query = '';
-                      _onlyWithCatalogIsotopes = false;
-                      _selectedCategory = null;
-                    }),
-                    child: const Text('Reset Filters'),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    height: toolbarHeight - 6,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: borderInk,
+                        backgroundColor: colorScheme.surface,
+                        side: BorderSide(color: borderInk, width: 2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      onPressed: () => setState(() {
+                        _query = '';
+                        _onlyWithCatalogIsotopes = false;
+                        _selectedCategory = null;
+                      }),
+                      child: const Text(
+                        'Reset Filters',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
                   ),
                 ],
               ],
