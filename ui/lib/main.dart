@@ -3,10 +3,13 @@ import 'dart:isolate';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:ui/theme/app_theme.dart';
+import 'package:ui/app_palette.dart';
 
 import 'ffi/engine_ffi.dart';
+import 'models/nuclide_catalog.dart';
 import 'models/sim_result.dart';
+import 'theme/app_theme.dart';
+import 'widgets/particle_selector_field.dart';
 
 String resolveRepoRelativePath(String relativePath) {
   final cwd = Directory.current.path;
@@ -108,10 +111,10 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   final _energyCtrl = TextEditingController(text: '14.0');
   final _densityCtrl = TextEditingController(text: '1e23');
   final _massCtrl = TextEditingController(text: '55.935');
-  final _endfPathCtrl = TextEditingController(
-    text: 'endf_files/n-026_Fe_056.endf',
-  );
 
+  NuclideOption _selectedNuclide = NuclideCatalog.findByPathOrDefault(
+    'endf_files/n-026_Fe_056.endf',
+  );
   bool _useMf4 = true;
   bool _useMf6 = true;
   bool _isRunning = false;
@@ -126,7 +129,6 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
     _energyCtrl.dispose();
     _densityCtrl.dispose();
     _massCtrl.dispose();
-    _endfPathCtrl.dispose();
     super.dispose();
   }
 
@@ -137,10 +139,11 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
       numBins: int.tryParse(_binsCtrl.text) ?? 10,
       initialEnergyMev: double.tryParse(_energyCtrl.text) ?? 14.0,
       numberDensityCm3: double.tryParse(_densityCtrl.text) ?? 1e23,
-      targetMassA: double.tryParse(_massCtrl.text) ?? 55.935,
+      targetMassA:
+          double.tryParse(_massCtrl.text) ?? _selectedNuclide.atomicMassA,
       useMf4Angles: _useMf4,
       useMf6Distributions: _useMf6,
-      endfFilePath: _endfPathCtrl.text.trim(),
+      endfFilePath: _selectedNuclide.endfFilePath,
     );
 
     setState(() {
@@ -166,6 +169,8 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final simColors = Theme.of(context).extension<SimulationColors>()!;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Neutron Slab Transport & Deposit')),
       body: Padding(
@@ -174,15 +179,19 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 320,
+              width: 340,
               child: ListView(
                 children: [
-                  TextField(
-                    controller: _endfPathCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'ENDF File Path',
-                    ),
+                  ParticleSelectorField(
+                    selected: _selectedNuclide,
+                    onSelected: (picked) {
+                      setState(() {
+                        _selectedNuclide = picked;
+                        _massCtrl.text = picked.atomicMassA.toString();
+                      });
+                    },
                   ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: _neutronsCtrl,
                     decoration: const InputDecoration(
@@ -236,10 +245,13 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
                   FilledButton.icon(
                     onPressed: _isRunning ? null : _runSimulation,
                     icon: _isRunning
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: simColors.primaryPathSoft,
+                            ),
                           )
                         : const Icon(Icons.play_arrow),
                     label: Text(_isRunning ? 'Running...' : 'Run Simulation'),
@@ -247,7 +259,7 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
                 ],
               ),
             ),
-            const VerticalDivider(width: 32),
+            VerticalDivider(width: 32, color: simColors.gridLine),
             Expanded(child: _buildResultsPane()),
           ],
         ),
@@ -256,10 +268,14 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   }
 
   Widget _buildResultsPane() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final simColors = theme.extension<SimulationColors>()!;
+
     if (_exceptionMessage != null) {
       return Text(
         'FFI / Runtime Error:\n$_exceptionMessage',
-        style: const TextStyle(color: Colors.red),
+        style: TextStyle(color: colorScheme.error),
       );
     }
     final res = _result;
@@ -270,8 +286,8 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
     }
     if (!res.isSuccess) {
       return Text(
-        'Simulation returned error code: ${res.errorCode} (check ENDF path or parameters).',
-        style: const TextStyle(color: Colors.red),
+        'Simulation returned error code: ${res.errorCode} (check ENDF file or parameters).',
+        style: TextStyle(color: colorScheme.error),
       );
     }
 
@@ -287,20 +303,45 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
           spacing: 12,
           runSpacing: 12,
           children: [
-            _statChip('Absorbed', '${res.absorbedCount}'),
-            _statChip('Transmitted', '${res.transmittedCount}'),
-            _statChip('Reflected', '${res.reflectedCount}'),
-            _statChip('Secondaries', '${res.spawnedSecondariesCount}'),
+            _statChip(
+              'Absorbed',
+              '${res.absorbedCount}',
+              fill: simColors.secondaryChannelSoft,
+              border: simColors.secondaryChannel,
+            ),
+            _statChip(
+              'Transmitted',
+              '${res.transmittedCount}',
+              fill: simColors.primaryPathSoft,
+              border: simColors.primaryPath,
+            ),
+            _statChip(
+              'Reflected',
+              '${res.reflectedCount}',
+              fill: colorScheme.surface,
+              border: simColors.gridLine,
+            ),
+            _statChip(
+              'Secondaries',
+              '${res.spawnedSecondariesCount}',
+              fill: simColors.secondaryChannelSoft,
+              border: simColors.secondaryChannel,
+            ),
             _statChip(
               'Total Deposit',
               '${res.totalDepositedEnergyMev.toStringAsFixed(2)} MeV',
+              fill: simColors.primaryPathSoft,
+              border: simColors.primaryPath,
             ),
           ],
         ),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'Depth-Binned Energy Deposition (MeV)',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onSurface,
+          ),
         ),
         const SizedBox(height: 12),
         Expanded(
@@ -326,6 +367,8 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
                       child: LinearProgressIndicator(
                         value: fraction,
                         minHeight: 14,
+                        color: simColors.primaryPath,
+                        backgroundColor: simColors.primaryPathSoft,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -343,7 +386,27 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
     );
   }
 
-  Widget _statChip(String label, String value) {
-    return Chip(label: Text('$label: $value'));
+  Widget _statChip(
+    String label,
+    String value, {
+    required Color fill,
+    required Color border,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border),
+      ),
+      child: Text(
+        '$label: $value',
+        style: TextStyle(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
   }
 }
