@@ -23,12 +23,12 @@ class ParticleSelectorField extends StatelessWidget {
   final ValueChanged<IsotopeData> onIsotopeChanged;
 
   Future<void> _openPeriodicTable(BuildContext context) async {
-    final pickedElement = await showModalBottomSheet<PeriodicElementData>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => PeriodicTablePicker(
-        initialAtomicNumber: selectedElement.atomicNumber,
+    final pickedElement = await Navigator.of(context).push<PeriodicElementData>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (context) => PeriodicTablePicker(
+          initialAtomicNumber: selectedElement.atomicNumber,
+        ),
       ),
     );
 

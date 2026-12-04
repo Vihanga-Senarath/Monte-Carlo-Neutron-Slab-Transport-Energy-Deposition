@@ -15,11 +15,16 @@ class PeriodicTablePicker extends StatefulWidget {
 
 class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
   String _query = '';
+  bool _onlyWithCatalogIsotopes = false;
 
   List<PeriodicElementData> get _filtered {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return PeriodicTableData.elements;
     return PeriodicTableData.elements.where((el) {
+      if (_onlyWithCatalogIsotopes &&
+          IsotopeCatalogData.forAtomicNumber(el.atomicNumber).isEmpty) {
+        return false;
+      }
+      if (q.isEmpty) return true;
       return el.symbol.toLowerCase().contains(q) ||
           el.name.toLowerCase().contains(q) ||
           '${el.atomicNumber}' == q;
@@ -65,127 +70,157 @@ class _PeriodicTablePickerState extends State<PeriodicTablePicker> {
     final colorScheme = theme.colorScheme;
     final simColors = theme.extension<SimulationColors>()!;
     final filtered = _filtered;
+    final useSearchGrid = _query.trim().isNotEmpty || _onlyWithCatalogIsotopes;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Select Element',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            decoration: InputDecoration(
-              hintText: 'Search symbol, name, or Z (e.g. Fe, Carbon, 26)',
-              prefixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onChanged: (value) => setState(() => _query = value),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              _LegendItem(
-                label: 'Current Element',
-                fill: simColors.primaryPathSoft,
-                border: simColors.primaryPath,
-              ),
-              _LegendItem(
-                label: 'Isotopes in Catalog',
-                fill: colorScheme.surface,
-                border: simColors.gridLine,
-              ),
-              _LegendItem(
-                label: 'Fallback Mass Only',
-                fill: simColors.secondaryChannelSoft,
-                border: simColors.secondaryChannel,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 360,
-            child: _query.trim().isNotEmpty
-                ? GridView.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 120,
-                          mainAxisExtent: 82,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                        ),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final el = filtered[index];
-                      return _ElementTile(
-                        element: el,
-                        isCurrent:
-                            el.atomicNumber == widget.initialAtomicNumber,
-                        hasCatalogIsotopes: IsotopeCatalogData.forAtomicNumber(
-                          el.atomicNumber,
-                        ).isNotEmpty,
-                        onTap: () => Navigator.of(context).pop(el),
-                      );
-                    },
-                  )
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: 18 * 74,
-                      child: GridView.builder(
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 18,
-                              mainAxisSpacing: 5,
-                              crossAxisSpacing: 5,
-                              childAspectRatio: 0.92,
-                            ),
-                        itemCount: 10 * 18,
-                        itemBuilder: (context, cellIndex) {
-                          final rowIndex = cellIndex ~/ 18;
-                          final colIndex = cellIndex % 18;
-                          if (rowIndex == 7) {
-                            return const SizedBox.shrink();
-                          }
-                          final el = _elementAtGridSlot(rowIndex, colIndex);
-                          if (el == null) {
-                            return const SizedBox.shrink();
-                          }
-                          return _ElementTile(
-                            element: el,
-                            isCurrent:
-                                el.atomicNumber == widget.initialAtomicNumber,
-                            hasCatalogIsotopes:
-                                IsotopeCatalogData.forAtomicNumber(
-                                  el.atomicNumber,
-                                ).isNotEmpty,
-                            onTap: () => Navigator.of(context).pop(el),
-                          );
-                        },
+    return Scaffold(
+      backgroundColor: colorScheme.surface,
+      appBar: AppBar(
+        title: const Text('Select Target Element'),
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.close),
+        ),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 360,
+                  child: TextField(
+                    decoration: InputDecoration(
+                      hintText:
+                          'Search symbol, name, or Z (e.g. Fe, Carbon, 26)',
+                      prefixIcon: const Icon(Icons.search),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
+                    onChanged: (value) => setState(() => _query = value),
                   ),
-          ),
-        ],
+                ),
+                FilterChip(
+                  label: const Text('Catalog Isotopes Only'),
+                  selected: _onlyWithCatalogIsotopes,
+                  onSelected: (selected) {
+                    setState(() => _onlyWithCatalogIsotopes = selected);
+                  },
+                ),
+                _LegendItem(
+                  label: 'Current Element',
+                  fill: simColors.primaryPathSoft,
+                  border: simColors.primaryPath,
+                ),
+                _LegendItem(
+                  label: 'Isotopes in Catalog',
+                  fill: colorScheme.surface,
+                  border: simColors.gridLine,
+                ),
+                _LegendItem(
+                  label: 'Fallback Mass Only',
+                  fill: simColors.secondaryChannelSoft,
+                  border: simColors.secondaryChannel,
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Expanded(
+              child: useSearchGrid
+                  ? GridView.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 150,
+                            mainAxisExtent: 100,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                          ),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final el = filtered[index];
+                        return _ElementTile(
+                          element: el,
+                          isCurrent:
+                              el.atomicNumber == widget.initialAtomicNumber,
+                          hasCatalogIsotopes:
+                              IsotopeCatalogData.forAtomicNumber(
+                                el.atomicNumber,
+                              ).isNotEmpty,
+                          onTap: () => Navigator.of(context).pop(el),
+                        );
+                      },
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        const columns = 18;
+                        const rows = 10;
+                        const spacing = 6.0;
+                        final tileWidth =
+                            (constraints.maxWidth - (columns - 1) * spacing) /
+                            columns;
+                        final tileHeight =
+                            (constraints.maxHeight - (rows - 1) * spacing) /
+                            rows;
+                        final cellSize = tileWidth < tileHeight
+                            ? tileWidth
+                            : tileHeight;
+                        final gridWidth =
+                            cellSize * columns + spacing * (columns - 1);
+                        final gridHeight =
+                            cellSize * rows + spacing * (rows - 1);
+
+                        return Center(
+                          child: SizedBox(
+                            width: gridWidth,
+                            height: gridHeight,
+                            child: GridView.builder(
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: columns,
+                                    mainAxisSpacing: spacing,
+                                    crossAxisSpacing: spacing,
+                                    childAspectRatio: 1.0,
+                                  ),
+                              itemCount: rows * columns,
+                              itemBuilder: (context, cellIndex) {
+                                final rowIndex = cellIndex ~/ columns;
+                                final colIndex = cellIndex % columns;
+                                if (rowIndex == 7) {
+                                  return const SizedBox.shrink();
+                                }
+                                final el = _elementAtGridSlot(
+                                  rowIndex,
+                                  colIndex,
+                                );
+                                if (el == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                return _ElementTile(
+                                  element: el,
+                                  isCurrent:
+                                      el.atomicNumber ==
+                                      widget.initialAtomicNumber,
+                                  hasCatalogIsotopes:
+                                      IsotopeCatalogData.forAtomicNumber(
+                                        el.atomicNumber,
+                                      ).isNotEmpty,
+                                  onTap: () => Navigator.of(context).pop(el),
+                                );
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -240,6 +275,7 @@ class _ElementTile extends StatelessWidget {
               '${element.atomicNumber}',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
               ),
             ),
             Center(
