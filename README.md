@@ -125,9 +125,12 @@ flowchart TD
 
 ## Screenshots
 
-- **MT=4 Exponential Deposition:** `![MT=4 Exponential Depth Deposition](docs/screenshots/mt4-exponential-deposit.png)` - *Depth-binned energy deposition showing exponential attenuation across slab layers.*
-- **MT=6 Mid-Slab Deposition Profile:** `![MT=6 Mid-Slab Energy Deposition](docs/screenshots/mt6-mid-slab-bump.png)` - *Higher-energy transport with `MF=6` secondary distributions producing an internal deposition peak.*
-- **Periodic Table Nuclide Picker:** `![Periodic Table Nuclide Selector](docs/screenshots/periodic-table-picker.png)` - *Element and isotope selection wired to local ENDF/B-VIII.1 evaluations.*
+- **MT=4 Exponential Deposition:** *Depth-binned energy deposition showing exponential attenuation across slab layers.*
+![MT=4 Exponential Depth Deposition](docs/screenshots/mt4-exponential-deposit.png)
+- **MT=6 Mid-Slab Deposition Profile:** *Higher-energy transport with `MF=6` secondary distributions producing an internal deposition peak.*
+![MT=6 Mid-Slab Energy Deposition](docs/screenshots/mt6-mid-slab-bump.png)
+- **Periodic Table Nuclide Picker:** *Element and isotope selection wired to local ENDF/B-VIII.1 evaluations.*
+![Periodic Table Nuclide Selector](docs/screenshots/periodic-table-picker.png)
 
 ## Next Steps
 
