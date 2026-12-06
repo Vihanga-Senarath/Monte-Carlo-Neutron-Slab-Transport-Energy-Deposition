@@ -36,6 +36,10 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   SimResult? _result;
   String? _exceptionMessage;
 
+  static const double _borderWidth = 2.0;
+  static const double _shadowOffset = 4.0;
+  static const BorderRadius _sharpRadius = BorderRadius.all(Radius.circular(4));
+
   @override
   void initState() {
     super.initState();
@@ -116,42 +120,152 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
     }
   }
 
+  Widget _buildBrutalHeader(
+    BuildContext context,
+    ColorScheme colorScheme,
+    SimulationColors simColors,
+  ) {
+    final ink = colorScheme.onSurface;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: simColors.primaryPathSoft,
+        borderRadius: _sharpRadius,
+        border: Border.all(color: ink, width: _borderWidth),
+        boxShadow: [
+          BoxShadow(
+            color: ink,
+            offset: const Offset(_shadowOffset, _shadowOffset),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: simColors.primaryPath,
+              borderRadius: const BorderRadius.all(Radius.circular(3)),
+              border: Border.all(color: ink, width: 1.75),
+            ),
+            child: Text(
+              '1D MONTE CARLO',
+              style: TextStyle(
+                color: ink,
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.7,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'NEUTRON SLAB TRANSPORT & ENERGY DEPOSITION',
+              style: TextStyle(
+                color: ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: _isRunning
+                  ? simColors.secondaryChannelSoft
+                  : colorScheme.surface,
+              borderRadius: const BorderRadius.all(Radius.circular(3)),
+              border: Border.all(color: ink, width: 1.75),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: _isRunning
+                        ? simColors.secondaryChannel
+                        : simColors.primaryPath,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ink, width: 1.25),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _isRunning ? 'RUNNING' : 'READY',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final simColors = Theme.of(context).extension<SimulationColors>()!;
+    final ink = colorScheme.onSurface;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Neutron Slab Transport & Deposit')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      body: SafeArea(
+        child: Column(
           children: [
-            SimulationConfigPanel(
-              selectedElement: _selectedElement,
-              selectedIsotope: _selectedIsotope,
-              onElementChanged: _handleElementChanged,
-              onIsotopeChanged: _handleIsotopeChanged,
-              useEndfFile: _useEndfFile,
-              onUseEndfFileChanged: (v) => setState(() => _useEndfFile = v),
-              neutronsController: _neutronsCtrl,
-              thicknessController: _thicknessCtrl,
-              binsController: _binsCtrl,
-              energyController: _energyCtrl,
-              densityController: _densityCtrl,
-              massController: _massCtrl,
-              useMf4: _useMf4,
-              onUseMf4Changed: (v) => setState(() => _useMf4 = v),
-              useMf6: _useMf6,
-              onUseMf6Changed: (v) => setState(() => _useMf6 = v),
-              isRunning: _isRunning,
-              onRunPressed: _runSimulation,
-            ),
-            VerticalDivider(width: 32, color: simColors.gridLine),
+            _buildBrutalHeader(context, colorScheme, simColors),
             Expanded(
-              child: SimulationResultsPane(
-                result: _result,
-                exceptionMessage: _exceptionMessage,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SimulationConfigPanel(
+                      selectedElement: _selectedElement,
+                      selectedIsotope: _selectedIsotope,
+                      onElementChanged: _handleElementChanged,
+                      onIsotopeChanged: _handleIsotopeChanged,
+                      useEndfFile: _useEndfFile,
+                      onUseEndfFileChanged: (v) =>
+                          setState(() => _useEndfFile = v),
+                      neutronsController: _neutronsCtrl,
+                      thicknessController: _thicknessCtrl,
+                      binsController: _binsCtrl,
+                      energyController: _energyCtrl,
+                      densityController: _densityCtrl,
+                      massController: _massCtrl,
+                      useMf4: _useMf4,
+                      onUseMf4Changed: (v) => setState(() => _useMf4 = v),
+                      useMf6: _useMf6,
+                      onUseMf6Changed: (v) => setState(() => _useMf6 = v),
+                      isRunning: _isRunning,
+                      onRunPressed: _runSimulation,
+                    ),
+                    const SizedBox(width: 12),
+                    Container(width: _borderWidth, color: ink),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: SimulationResultsPane(
+                        result: _result,
+                        exceptionMessage: _exceptionMessage,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
