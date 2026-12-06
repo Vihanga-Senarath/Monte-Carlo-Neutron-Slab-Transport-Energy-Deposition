@@ -133,12 +133,14 @@ flowchart TD
 ![MT=6 Mid-Slab Energy Deposition](docs/screenshots/mt6-mid-slab-bump.png)
 - **Periodic Table Nuclide Picker:** *Element and isotope selection wired to local ENDF/B-VIII.1 evaluations.*
 ![Periodic Table Nuclide Selector](docs/screenshots/periodic-table-picker.png)
+- **Python Deposition Profile Plot:** *Binned energy deposition curve plotted from simulation CSV output via `viz/plot_deposit.py`.*
+![Depth Energy Deposition Plot](docs/screenshots/plot-deposit-profile.png)
 
 ## Next Steps
 
-- **Verification & Benchmarks:** Cross-check particle/energy conservation, attenuation lengths, and `(n,2n)` yields against analytical estimates and Python reference scripts (`viz/`).
-- **2D Spatial Grid & HPC**: Extend particle state to `(x, y)` spatial bins, parallelize histories with `std::thread` or OpenMP, and accelerate linear algebra with Eigen.
-- **Eigen, 2D Spatial Grid & Multi-Threading:** Integrate **Eigen** for linear algebra, extend spatial state and energy deposition tallies from 1D depth bins to `(x, y)` spatial bins, and parallelize neutron histories with `std::thread` or OpenMP.
+- **Verification & Benchmarks:** Cross-check particle/energy conservation, attenuation lengths, two-body kinematics, and `(n,2n)` yields against analytical estimates and Python reference workflows (`viz/`).
+- **2D Spatial Grid & Multi-Threading:** Extend particle position and energy deposition tallies from 1D depth bins to `(x, y)` spatial bins, and parallelize neutron histories with `std::thread` or OpenMP.
+- **Linear Algebra with Eigen:** Integrate **Eigen** for matrix/vector operations where applicable as the solver and 2D spatial/analysis routines scale up.
 
 ## Longer-Term Roadmap Phases
 - **Phase 1 - Physics Intuition:** Experiment nuclear cross sections ($\sigma$) and reaction math (Krane Ch. 11), Lawson criterion ($n\tau T$) and Coulomb barrier tunneling (Krane Ch. 14), and neutron detection mechanics (Krane Ch. 7).
