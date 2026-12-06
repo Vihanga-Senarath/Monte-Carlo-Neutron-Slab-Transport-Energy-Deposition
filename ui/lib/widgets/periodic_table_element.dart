@@ -5,6 +5,7 @@ import 'package:ui/theme/element_category_style.dart';
 
 class PeriodicTableElementTile extends StatelessWidget {
   const PeriodicTableElementTile({
+    super.key,
     required this.element,
     required this.isCurrent,
     required this.onTap,

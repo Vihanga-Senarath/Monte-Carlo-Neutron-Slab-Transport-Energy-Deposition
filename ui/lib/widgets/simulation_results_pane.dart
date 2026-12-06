@@ -64,7 +64,7 @@ class SimulationResultsPane extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (trailing != null) trailing,
+                ?trailing,
               ],
             ),
           ),
@@ -291,7 +291,7 @@ class SimulationResultsPane extends StatelessWidget {
                   child: ListView.separated(
                     padding: const EdgeInsets.all(12),
                     itemCount: res.binEnergiesMev.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final startCm = index * res.binWidthCm;
                       final endCm = (index + 1) * res.binWidthCm;
