@@ -123,6 +123,12 @@ flowchart TD
     SCAT --> PATH
 ```
 
+## Screenshots
+
+- **MT=4 Exponential Deposition:** `![MT=4 Exponential Depth Deposition](docs/screenshots/mt4-exponential-deposit.png)` - *Depth-binned energy deposition showing exponential attenuation across slab layers.*
+- **MT=6 Mid-Slab Deposition Profile:** `![MT=6 Mid-Slab Energy Deposition](docs/screenshots/mt6-mid-slab-bump.png)` - *Higher-energy transport with `MF=6` secondary distributions producing an internal deposition peak.*
+- **Periodic Table Nuclide Picker:** `![Periodic Table Nuclide Selector](docs/screenshots/periodic-table-picker.png)` - *Element and isotope selection wired to local ENDF/B-VIII.1 evaluations.*
+
 ## Next Steps
 
 - **Verification & Benchmarks:** Cross-check particle/energy conservation, attenuation lengths, and `(n,2n)` yields against analytical estimates and Python reference scripts (`viz/`).
