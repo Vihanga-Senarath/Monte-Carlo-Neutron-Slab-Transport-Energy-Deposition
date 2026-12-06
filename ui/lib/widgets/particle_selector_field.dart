@@ -130,7 +130,7 @@ class ParticleSelectorField extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'A = ${selectedIsotope.atomicMassA.toStringAsFixed(3)} · $endfPath',
+                      'A = ${selectedIsotope.atomicMassA.toStringAsFixed(3)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: ink.withValues(alpha: 0.75),
                         fontWeight: FontWeight.w600,
