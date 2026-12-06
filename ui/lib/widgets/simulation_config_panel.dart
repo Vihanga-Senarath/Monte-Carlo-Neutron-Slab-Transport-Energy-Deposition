@@ -12,6 +12,8 @@ class SimulationConfigPanel extends StatelessWidget {
     required this.selectedIsotope,
     required this.onElementChanged,
     required this.onIsotopeChanged,
+    required this.useEndfFile,
+    required this.onUseEndfFileChanged,
     required this.neutronsController,
     required this.thicknessController,
     required this.binsController,
@@ -30,6 +32,8 @@ class SimulationConfigPanel extends StatelessWidget {
   final IsotopeData selectedIsotope;
   final ValueChanged<PeriodicElementData> onElementChanged;
   final ValueChanged<IsotopeData> onIsotopeChanged;
+  final bool useEndfFile;
+  final ValueChanged<bool> onUseEndfFileChanged;
   final TextEditingController neutronsController;
   final TextEditingController thicknessController;
   final TextEditingController binsController;
@@ -264,6 +268,8 @@ class SimulationConfigPanel extends StatelessWidget {
               selectedIsotope: selectedIsotope,
               onElementChanged: onElementChanged,
               onIsotopeChanged: onIsotopeChanged,
+              useEndfFile: useEndfFile,
+              onUseEndfFileChanged: onUseEndfFileChanged,
             ),
           ),
           const SizedBox(height: 14),

@@ -1,7 +1,5 @@
-// lib/pages/simulation_dashboard_page.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/app_palette.dart';
-import 'package:ui/theme/app_theme.dart';
 
 import '../data/isotope_data.dart';
 import '../data/periodic_table_data.dart';
@@ -31,6 +29,7 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   );
   late IsotopeData _selectedIsotope;
 
+  bool _useEndfFile = true;
   bool _useMf4 = true;
   bool _useMf6 = true;
   bool _isRunning = false;
@@ -88,7 +87,7 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   }
 
   Future<void> _runSimulation() async {
-    final endfPath = _selectedIsotope.buildEndfFilePath();
+    final endfPath = _useEndfFile ? _selectedIsotope.buildEndfFilePath() : '';
     final config = SimConfigInput(
       numNeutrons: int.tryParse(_neutronsCtrl.text) ?? 100000,
       slabThicknessCm: double.tryParse(_thicknessCtrl.text) ?? 10.0,
@@ -133,6 +132,8 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
               selectedIsotope: _selectedIsotope,
               onElementChanged: _handleElementChanged,
               onIsotopeChanged: _handleIsotopeChanged,
+              useEndfFile: _useEndfFile,
+              onUseEndfFileChanged: (v) => setState(() => _useEndfFile = v),
               neutronsController: _neutronsCtrl,
               thicknessController: _thicknessCtrl,
               binsController: _binsCtrl,
