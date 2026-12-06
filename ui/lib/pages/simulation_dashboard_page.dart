@@ -144,6 +144,15 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
       ),
       child: Row(
         children: [
+          Image.asset(
+            'assets/images/logo.png',
+            width: 34,
+            height: 34,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            semanticLabel: 'Neutron Slab Transport logo',
+          ),
+          const SizedBox(width: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
