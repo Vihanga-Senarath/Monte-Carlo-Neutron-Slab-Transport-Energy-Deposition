@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="ui/assets/images/logo.png" alt="Neutron Slab Transport Logo" width="110" /><br/>
-  <span style="font-size: 2em; font-weight: bold;">Monte Carlo Neutron Slab Transport &amp; Energy Deposition</span><br/>
+  <img src="ui/assets/images/logo.png" alt="Neutron Slab Transport Logo" width="110" /><br/><br/>
+  <strong><big>Monte Carlo Neutron Slab Transport &amp; Energy Deposition</big></strong><br/>
   C++17 1D Monte Carlo transport engine with ENDF/B-VIII.1 cross sections, C ABI (<code>dart:ffi</code>), Python validation, and a Flutter desktop dashboard.
 </p>
 
