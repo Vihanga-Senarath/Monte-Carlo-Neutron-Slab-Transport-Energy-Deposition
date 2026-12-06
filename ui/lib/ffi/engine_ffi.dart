@@ -135,7 +135,7 @@ class NeutronEngineFfi {
         binsPtr[i] = 0.0;
       }
 
-      final status = _runSim!(cfgPtr, binsPtr, summaryPtr);
+      final status = _runSim(cfgPtr, binsPtr, summaryPtr);
 
       outBinEnergies.clear();
       for (int i = 0; i < numBins; i++) {
