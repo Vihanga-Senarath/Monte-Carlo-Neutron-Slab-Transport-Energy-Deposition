@@ -1,11 +1,7 @@
 <p align="center">
-  <img src="ui/assets/images/logo.png" alt="Neutron Slab Transport Logo" width="110" />
-</p>
-
-<h1 align="center">Monte Carlo Neutron Slab Transport &amp; Energy Deposition</h1>
-
-<p align="center">
-  <strong>C++17 1D Monte Carlo transport engine with ENDF/B-VIII.1 cross sections, C ABI (<code>dart:ffi</code>), Python validation, and a Flutter desktop dashboard.</strong>
+  <img src="ui/assets/images/logo.png" alt="Neutron Slab Transport Logo" width="110" /><br/>
+  <span style="font-size: 2em; font-weight: bold;">Monte Carlo Neutron Slab Transport &amp; Energy Deposition</span><br/>
+  C++17 1D Monte Carlo transport engine with ENDF/B-VIII.1 cross sections, C ABI (<code>dart:ffi</code>), Python validation, and a Flutter desktop dashboard.
 </p>
 
 ---
@@ -26,13 +22,19 @@ Place `.endf` evaluations in `endf_files/` and configure defaults in `src/config
 
 ### 1. CLI Executable
 
+#### Bash
 ```bash
 mkdir -p build
 g++ -std=c++17 -O2 -Isrc src/main.cpp src/transport.cpp src/io.cpp -o build/main
 ./build/main
 ```
 
-*(Windows PowerShell: `mkdir build -Force; g++ -std=c++17 -O2 -Isrc src/main.cpp src/transport.cpp src/io.cpp -o build/main.exe; .\build\main.exe`)*
+#### Windows PowerShell
+```powershell
+mkdir build -Force
+g++ -std=c++17 -O2 -Isrc src/main.cpp src/transport.cpp src/io.cpp -o build/main.exe
+.\build\main.exe
+```
 
 ### 2. Shared Library (`dart:ffi`)
 
@@ -50,7 +52,7 @@ g++ -std=c++17 -O2 -fPIC -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/
 #### Windows PowerShell
 ```
 mkdir build -Force
-g++ -std=c++17 -O2 -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/io.cpp -o build/neutron_sim.dll`
+g++ -std=c++17 -O2 -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/io.cpp -o build/neutron_sim.dll
 ```
 
 ### 3. Flutter Dashboard
@@ -91,7 +93,7 @@ flutter run -d windows
 └── README.md
 ```
 
-## Architecture & Transport Flow
+## Architecture
 
 ### System Architecture
 
