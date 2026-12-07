@@ -38,13 +38,10 @@ CollisionType handleCollision(double sigmaAbs, double sigmaTotal, std::mt19937_6
 
 StepOutcome stepNeutron(double &position,
                         int &direction,
-                        double &neutronEnergy,
                         double slabThickness,
-                        const std::vector<CrossSectionPoint> &scatterCrossSections,
-                        const std::vector<CrossSectionPoint> &captureCrossSections,
-                        double numberDensityCm3,
-                        std::mt19937_64 &rng,
-                        double targetMassA = 3.016);
+                        double sigmaAbs,
+                        double sigmaTotal,
+                        std::mt19937_64 &rng);
 
 MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
                                                double slabThickness,
