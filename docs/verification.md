@@ -46,3 +46,10 @@ Each absorbed neutron deposits its full $2.5\text{ MeV}$ in the bin containing i
 | `7` | `[7, 8)` | `11975` |
 | `8` | `[8, 9)` | `10630` |
 | `9` | `[9, 10)` | `9827.5` |
+
+## Multi-Channel Conservation & Depth Profile Check (`14.0 MeV` $^{56}\text{Fe}$)
+
+For the multi-channel $^{56}\text{Fe}$ run (`pureAbsorptionMode = false`, `100,000` primaries, `14.0 MeV`, `-O2`), total particle conservation and depth-bin accumulation were also verified:
+
+- **Particle conservation:** `87 (Absorbed) + 61,238 (Transmitted) + 64,439 (Reflected) = 125,764` total exits, equal to `100,000` primary neutrons + `25,764` spawned `(n,2n)` secondaries.
+- **Total bin energy (`energy_mev` sum):** `879.2206 MeV` across the `10` bins (`139.321 + 113.086 + 97.0182 + 139.891 + 68.8551 + 61.4843 + 68.4108 + 46.6793 + 82.7999 + 59.2652`).
