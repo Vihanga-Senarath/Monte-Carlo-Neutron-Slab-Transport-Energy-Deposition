@@ -32,7 +32,7 @@ Wall-clock execution measured with PowerShell `Measure-Command`:
 
 ### Scaling Takeaways
 
-- **Fixed initialization & ENDF parsing overhead (~`0.9–1.0 s`):** Increasing `numNeutrons` from `10k` to `100k` (`10×`) adds only `~0.25 s` because parsing the $^{56}\text{Fe}$ MF=3, MF=4, and MF=6 tables occurs once per run before particle tracking begins.
+- **Fixed initialization & ENDF parsing overhead (~`0.9-1.0 s`):** Increasing `numNeutrons` from `10k` to `100k` (`10×`) adds only `~0.25 s` because parsing the $^{56}\text{Fe}$ MF=3, MF=4, and MF=6 tables occurs once per run before particle tracking begins.
 - **Linear history scaling:** Moving from `100k` to `1,000k` neutrons (`+900,000` histories) adds `2.403 s` (`~2.67 µs` per history at `2.5 MeV` with zero `(n,2n)` secondaries).
 - **Particle conservation:** Every run satisfies `Absorbed + Transmitted + Reflected == numNeutrons + Spawned Secondaries`.
 
@@ -56,3 +56,16 @@ At `14.0 MeV` (`1.4e+07 eV`, $\sigma_s = 1.1777\text{ b}$, $\Sigma_s = 0.11777\t
 - **Increased runtime (`5.811 s` vs. `1.262 s`):** Spawning `25,764` secondary neutrons raises total tracked histories to `125,764` and activates higher-energy channels (`MT=16`, `MT=51`, `MT=91`, `MT=4`, and `MF=6` energy-angle sampling).
 - **Exact history conservation:** `87 (Absorbed) + 61,238 (Transmitted) + 64,439 (Reflected) = 125,764`, matching `100,000` initial neutrons + `25,764` spawned secondaries.
 - **Modest local absorption deposit (`879.2206 MeV`):** Because only `87` neutrons are absorbed within the `10.0 cm` slab while most escape via transmission (`61,238`) or reflection (`64,439`), total energy tallied across all `10` depth bins is `879.2206 MeV`.
+
+# Benchmarks & Scaling
+
+## Slab Thickness Sweep (2.0 cm - 20.0 cm, `-O2`)
+
+| Slab Thickness (cm) | Wall-Clock Time (s) | Spawned Secondaries | Absorbed | Transmitted | Reflected | Total Deposited (MeV) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2.0 | 1.471 | 0 | 36 | 84,056 | 15,908 | 85.5707 |
+| 5.0 | 1.099 | 0 | 74 | 67,997 | 31,929 | 164.6690 |
+| 10.0 | 1.153 | 0 | 173 | 52,186 | 47,641 | 351.3376 |
+| 20.0 | 1.296 | 0 | 293 | 37,341 | 62,366 | 544.5680 |
+
+![Exit Counts and Deposited Energy Across Slab Thicknesses](screenshots/thickness-sweep.png)
