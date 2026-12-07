@@ -125,6 +125,12 @@ flowchart TD
     SCAT --> PATH
 ```
 
+## Documentation
+
+- [Verification & Physics Validation](docs/verification.md) - Pure-absorption checks, conservation validation, and energy deposition profiles.
+- [MF=4 & MF=6 Angular and Energy-Angle Distributions](docs/distributions_mf4_mf6.md) - Toggle matrix study (MF=4 × MF=6) at 2.5 MeV and 14.0 MeV with (n, 2n) secondary production analysis.
+- [Runtime & Scaling Benchmarks](docs/benchmarks.md) - Compiler flags (-O0, -O2, -O3), particle scaling, 14.0 MeV high-energy comparisons, and slab thickness / atomic density sweeps.
+
 ## Screenshots
 
 - **MT=4 Exponential Deposition:** *Depth-binned energy deposition showing exponential attenuation across slab layers.*
