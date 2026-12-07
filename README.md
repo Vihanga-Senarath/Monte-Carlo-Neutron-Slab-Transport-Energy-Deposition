@@ -144,13 +144,13 @@ flowchart TD
 
 ## Next Steps
 
-- **Verification & Benchmarks:** Cross-check particle/energy conservation, attenuation lengths, two-body kinematics, and `(n,2n)` yields against analytical estimates and Python reference workflows (`viz/`).
 - **2D Spatial Grid & Multi-Threading:** Extend particle position and energy deposition tallies from 1D depth bins to `(x, y)` spatial bins, and parallelize neutron histories with `std::thread` or OpenMP.
 - **Linear Algebra with Eigen:** Integrate **Eigen** for matrix/vector operations where applicable as the solver and 2D spatial/analysis routines scale up.
 
 ## Longer-Term Roadmap Phases
+
 - **Phase 1 - Physics Intuition:** Experiment nuclear cross sections ($\sigma$) and reaction math (Krane Ch. 11), Lawson criterion ($n\tau T$) and Coulomb barrier tunneling (Krane Ch. 14), and neutron detection mechanics (Krane Ch. 7).
 - **Phase 2 - Computational Engine:** Model two-particle collision physics (Langanke Ch. 3), statistical reaction-rate models (Langanke Ch. 5), and Vlasov-Uehling-Uhlenbeck mean-field plasma models (Langanke Ch. 7).
 - **Phase 3 - Numerical Brain:** Apply ODE integration such as Runge-Kutta and Bulirsch-Stoer (Numerical Recipes Ch. 16), pseudo-random number generation for Monte Carlo (Numerical Recipes Ch. 7), and finite-difference PDE methods for magnetohydrodynamics (Numerical Recipes Ch. 20).
 - **Phase 4 - Modern Frontier:** Explore Physics-Informed Neural Networks (PINNs) for Grad-Shafranov equilibrium and plasma disruption prediction research for fusion reactors.
-- **Capstone Research:** Expand the **Neutron Deposit Study** across target nuclides, energies, and slab geometries on the full HPC + Monte Carlo engine[cite: 2, 3, 5, 7].
+- **Capstone Research:** Expand the **Neutron Deposit Study** across target nuclides, energies, and slab geometries on the full HPC + Monte Carlo engine.
