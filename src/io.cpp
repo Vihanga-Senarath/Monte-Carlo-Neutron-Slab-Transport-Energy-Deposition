@@ -320,6 +320,65 @@ bool writeDepositProfileCsv(const std::string &filename,
     return true;
 }
 
+bool writeDepositGrid2DCsv(const std::string &filename,
+                           double slabThickness,
+                           double slabWidth,
+                           int numBinsX,
+                           int numBinsY,
+                           const std::vector<double> &energyDeposit2D)
+{
+    if (numBinsX <= 0 || numBinsY <= 0)
+    {
+        std::cerr << "Error: invalid 2D grid dimensions for '" << filename << "'\n";
+        return false;
+    }
+
+    const std::size_t expectedSize =
+        static_cast<std::size_t>(numBinsX) * static_cast<std::size_t>(numBinsY);
+    if (energyDeposit2D.size() != expectedSize)
+    {
+        std::cerr << "Error: 2D energy deposit vector size mismatch in '" << filename << "'\n";
+        return false;
+    }
+
+    std::ofstream outFile(filename);
+    if (!outFile.is_open())
+    {
+        std::cerr << "Error: could not open 2D output file '" << filename << "'\n";
+        return false;
+    }
+
+    outFile << "ix,iy,x_min_cm,x_max_cm,y_min_cm,y_max_cm,energy_mev\n";
+
+    const double dx = slabThickness / static_cast<double>(numBinsX);
+    const double dy = slabWidth / static_cast<double>(numBinsY);
+
+    for (int iy = 0; iy < numBinsY; ++iy)
+    {
+        const double yMin = iy * dy;
+        const double yMax = (iy + 1) * dy;
+
+        for (int ix = 0; ix < numBinsX; ++ix)
+        {
+            const double xMin = ix * dx;
+            const double xMax = (ix + 1) * dx;
+            const std::size_t idx =
+                static_cast<std::size_t>(iy) * static_cast<std::size_t>(numBinsX) +
+                static_cast<std::size_t>(ix);
+
+            outFile << ix << ","
+                    << iy << ","
+                    << xMin << ","
+                    << xMax << ","
+                    << yMin << ","
+                    << yMax << ","
+                    << energyDeposit2D[idx] << "\n";
+        }
+    }
+
+    return true;
+}
+
 bool loadEndfMf3Table(const std::string &filename,
                       int targetMt,
                       std::vector<CrossSectionPoint> &outPoints)

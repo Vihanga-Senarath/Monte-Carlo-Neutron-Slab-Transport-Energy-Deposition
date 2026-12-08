@@ -67,6 +67,13 @@ bool writeDepositProfileCsv(const std::string &filename,
                             double slabThickness,
                             const std::vector<double> &energyDeposit);
 
+bool writeDepositGrid2DCsv(const std::string &filename,
+                           double slabThickness,
+                           double slabWidth,
+                           int numBinsX,
+                           int numBinsY,
+                           const std::vector<double> &energyDeposit2D);
+
 bool loadEndfMf3Table(const std::string &filename,
                       int targetMt,
                       std::vector<CrossSectionPoint> &outPoints);
