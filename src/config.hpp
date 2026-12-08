@@ -29,6 +29,7 @@ struct SimulationConfig
     std::size_t maxSecondaryNeutrons = 2000000;
 
     std::string outputCsv = "energy_deposit_profile.csv";
+    std::string outputCsv2D = "energy_deposit_2d.csv";
 
     double binWidthX() const
     {

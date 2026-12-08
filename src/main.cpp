@@ -248,5 +248,15 @@ int main()
         return 1;
     }
 
+    if (!writeDepositGrid2DCsv(simulationConfig.outputCsv2D,
+                               simulationConfig.slabThickness,
+                               simulationConfig.slabWidth,
+                               simulationConfig.numBinsX,
+                               simulationConfig.numBinsY,
+                               energyDeposit2D))
+    {
+        return 1;
+    }
+
     return 0;
 }
