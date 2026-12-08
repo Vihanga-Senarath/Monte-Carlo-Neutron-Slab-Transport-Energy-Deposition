@@ -223,6 +223,39 @@ namespace
         return (muSlab >= 0.0) ? 1 : -1;
     }
 
+    void rotateDirection2D(double &ux, double &uy, double muLocal, std::mt19937_64 &rng)
+    {
+        double curNorm = std::hypot(ux, uy);
+        if (curNorm <= 0.0 || !std::isfinite(curNorm))
+        {
+            ux = 1.0;
+            uy = 0.0;
+            curNorm = 1.0;
+        }
+        const double dirX = ux / curNorm;
+        const double dirY = uy / curNorm;
+
+        const double clampedMu = std::clamp(muLocal, -1.0, 1.0);
+        const double sinTheta = std::sqrt(std::max(0.0, 1.0 - clampedMu * clampedMu));
+        const double phi = 2.0 * kPi * rand01(rng);
+        const double cosPhi = std::cos(phi);
+
+        const double newUx = clampedMu * dirX - sinTheta * cosPhi * dirY;
+        const double newUy = clampedMu * dirY + sinTheta * cosPhi * dirX;
+
+        const double outNorm = std::hypot(newUx, newUy);
+        if (outNorm > 0.0 && std::isfinite(outNorm))
+        {
+            ux = newUx / outNorm;
+            uy = newUy / outNorm;
+        }
+        else
+        {
+            ux = dirX;
+            uy = dirY;
+        }
+    }
+
     double sampleMf6OutgoingEnergyMev(const Mf6ChannelData &mf6Data,
                                       double incidentEnergyMev,
                                       double &outMu,
@@ -463,6 +496,58 @@ StepOutcome stepNeutron(double &position,
     }
 }
 
+StepOutcome stepNeutron2D(double &x,
+                          double &y,
+                          double &ux,
+                          double &uy,
+                          double slabThickness,
+                          double slabWidth,
+                          double sigmaAbs,
+                          double sigmaTotal,
+                          std::mt19937_64 &rng)
+{
+    if (sigmaTotal <= 0.0 || !std::isfinite(sigmaTotal))
+    {
+        x += ux * (slabThickness + slabWidth + 1.0);
+        y += uy * (slabThickness + slabWidth + 1.0);
+        if (x < 0.0)
+        {
+            return StepOutcome::Reflected;
+        }
+        if (x > slabThickness)
+        {
+            return StepOutcome::Transmitted;
+        }
+        return StepOutcome::Leaked;
+    }
+
+    const double step = sampleFreePath(sigmaTotal, rng);
+    x += ux * step;
+    y += uy * step;
+
+    if (x < 0.0)
+    {
+        return StepOutcome::Reflected;
+    }
+    if (x > slabThickness)
+    {
+        return StepOutcome::Transmitted;
+    }
+    if (y < 0.0 || y > slabWidth)
+    {
+        return StepOutcome::Leaked;
+    }
+
+    if (handleCollision(sigmaAbs, sigmaTotal, rng) == CollisionType::Absorbed)
+    {
+        return StepOutcome::Absorbed;
+    }
+
+    const double mu = 2.0 * rand01(rng) - 1.0;
+    rotateDirection2D(ux, uy, mu, rng);
+    return StepOutcome::Scattered;
+}
+
 MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
                                                double slabThickness,
                                                const ReactionChannelMap &mf3Channels,
@@ -638,6 +723,219 @@ MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
         NeutronState sec{
             result.primary.position,
             projectDirection1D(state.direction, -muLab, rng),
+            halfEnergy};
+        result.spawnedSecondaries.push_back(sec);
+    }
+
+    result.outcome = StepOutcome::Scattered;
+    return result;
+}
+
+MultiChannelStepResult2D stepNeutronMultiChannel2D(const NeutronState2D &state,
+                                                   double slabThickness,
+                                                   double slabWidth,
+                                                   const ReactionChannelMap &mf3Channels,
+                                                   const Mf4ChannelMap &mf4Channels,
+                                                   const Mf6ChannelMap &mf6Channels,
+                                                   double numberDensityCm3,
+                                                   double targetMassA,
+                                                   int captureMt,
+                                                   int n2nMt,
+                                                   bool useMf4Angles,
+                                                   bool useMf6Distributions,
+                                                   std::mt19937_64 &rng)
+{
+    MultiChannelStepResult2D result;
+    result.primary = state;
+
+    const double energyEv = state.energyMeV * kMevToEv;
+    const double safeMassA = (targetMassA > 0.0) ? targetMassA : 12.0;
+
+    std::vector<std::pair<int, double>> channelSigmas;
+    channelSigmas.reserve(mf3Channels.size());
+    double totalSigma = 0.0;
+
+    for (const auto &kv : mf3Channels)
+    {
+        const int mt = kv.first;
+        const CrossSectionTable &table = kv.second;
+        if (table.empty())
+        {
+            continue;
+        }
+
+        if (mt != 1 && mt != 2 && energyEv < table.front().energyEv)
+        {
+            continue;
+        }
+
+        const double sigmaBarns = interpolateSigmaBarns(table, energyEv);
+        const double sigmaCmInv = numberDensityCm3 * (sigmaBarns * kBarnsToCm2);
+        if (sigmaCmInv > 0.0)
+        {
+            channelSigmas.emplace_back(mt, sigmaCmInv);
+            totalSigma += sigmaCmInv;
+        }
+    }
+
+    if (totalSigma <= 0.0 || !std::isfinite(totalSigma))
+    {
+        const double span = slabThickness + slabWidth + 1.0;
+        result.primary.x += state.ux * span;
+        result.primary.y += state.uy * span;
+        if (result.primary.x < 0.0)
+        {
+            result.outcome = StepOutcome::Reflected;
+        }
+        else if (result.primary.x > slabThickness)
+        {
+            result.outcome = StepOutcome::Transmitted;
+        }
+        else
+        {
+            result.outcome = StepOutcome::Leaked;
+        }
+        return result;
+    }
+
+    const double step = sampleFreePath(totalSigma, rng);
+    result.primary.x += state.ux * step;
+    result.primary.y += state.uy * step;
+
+    if (result.primary.x < 0.0)
+    {
+        result.outcome = StepOutcome::Reflected;
+        return result;
+    }
+    if (result.primary.x > slabThickness)
+    {
+        result.outcome = StepOutcome::Transmitted;
+        return result;
+    }
+    if (result.primary.y < 0.0 || result.primary.y > slabWidth)
+    {
+        result.outcome = StepOutcome::Leaked;
+        return result;
+    }
+
+    double draw = rand01(rng) * totalSigma;
+    int chosenMt = channelSigmas.front().first;
+    for (const auto &ch : channelSigmas)
+    {
+        draw -= ch.second;
+        if (draw <= 0.0)
+        {
+            chosenMt = ch.first;
+            break;
+        }
+    }
+
+    if (chosenMt == captureMt || chosenMt == 103 || chosenMt == 104 || chosenMt == 107)
+    {
+        result.outcome = StepOutcome::Absorbed;
+        return result;
+    }
+
+    double muSampled = 2.0 * rand01(rng) - 1.0;
+    bool hasMf4Mu = false;
+    if (useMf4Angles)
+    {
+        const auto mf4It = mf4Channels.find(chosenMt);
+        if (mf4It != mf4Channels.end() && !mf4It->second.distributions.empty())
+        {
+            muSampled = sampleMf4Mu(mf4It->second, energyEv, rng);
+            hasMf4Mu = true;
+        }
+    }
+
+    if (useMf6Distributions)
+    {
+        const auto mf6It = mf6Channels.find(chosenMt);
+        if (mf6It != mf6Channels.end() && !mf6It->second.products.empty())
+        {
+            double mf6Mu = muSampled;
+            const double outEnergyMev =
+                sampleMf6OutgoingEnergyMev(mf6It->second, state.energyMeV, mf6Mu, rng);
+            result.primary.energyMeV = std::max(0.0, outEnergyMev);
+            rotateDirection2D(result.primary.ux, result.primary.uy, mf6Mu, rng);
+
+            if (chosenMt == n2nMt)
+            {
+                double secMu = 2.0 * rand01(rng) - 1.0;
+                const double secEnergyMev =
+                    sampleMf6OutgoingEnergyMev(mf6It->second, state.energyMeV, secMu, rng);
+                double secUx = state.ux;
+                double secUy = state.uy;
+                rotateDirection2D(secUx, secUy, secMu, rng);
+                NeutronState2D sec{
+                    result.primary.x,
+                    result.primary.y,
+                    secUx,
+                    secUy,
+                    std::max(0.0, secEnergyMev)};
+                result.spawnedSecondaries.push_back(sec);
+            }
+
+            result.outcome = StepOutcome::Scattered;
+            return result;
+        }
+    }
+
+    if (chosenMt == 5)
+    {
+        result.outcome = StepOutcome::Absorbed;
+        return result;
+    }
+
+    const double exMev = (chosenMt == 2) ? 0.0 : estimateInelasticExcitationMev(chosenMt, safeMassA);
+    const double eCmInMev = (state.energyMeV * safeMassA) / (safeMassA + 1.0);
+    const double ePrimeCmMev = eCmInMev - exMev;
+
+    if (ePrimeCmMev <= 0.0)
+    {
+        const double muCmEl = hasMf4Mu ? muSampled : (2.0 * rand01(rng) - 1.0);
+        double eLabEl = 0.0;
+        double muLabEl = 1.0;
+        twoBodyFromCm(state.energyMeV, eCmInMev, safeMassA, muCmEl, eLabEl, muLabEl);
+        result.primary.energyMeV = std::clamp(eLabEl, 0.0, state.energyMeV);
+        rotateDirection2D(result.primary.ux, result.primary.uy, muLabEl, rng);
+        result.outcome = StepOutcome::Scattered;
+        return result;
+    }
+
+    const int lct = (useMf4Angles && mf4Channels.count(chosenMt)) ? mf4Channels.at(chosenMt).lct : 2;
+    double muLab = muSampled;
+
+    if (lct == 2 || !hasMf4Mu)
+    {
+        double eLabOut = 0.0;
+        twoBodyFromCm(state.energyMeV, ePrimeCmMev, safeMassA, muSampled, eLabOut, muLab);
+        result.primary.energyMeV = std::clamp(eLabOut, 0.0, std::max(0.0, state.energyMeV - exMev));
+    }
+    else
+    {
+        const double clampedMu = std::clamp(muLab, -1.0, 1.0);
+        const double disc = std::max(0.0, clampedMu * clampedMu + safeMassA * safeMassA - 1.0);
+        const double ratio = (clampedMu + std::sqrt(disc)) / (safeMassA + 1.0);
+        const double eElasticLab = state.energyMeV * ratio * ratio;
+        result.primary.energyMeV =
+            std::clamp(eElasticLab - exMev, 0.0, std::max(0.0, state.energyMeV - exMev));
+    }
+
+    rotateDirection2D(result.primary.ux, result.primary.uy, muLab, rng);
+
+    if (chosenMt == n2nMt)
+    {
+        const double halfEnergy = 0.5 * result.primary.energyMeV;
+        result.primary.energyMeV = halfEnergy;
+        double secUx = state.ux;
+        double secUy = state.uy;
+        rotateDirection2D(secUx, secUy, -muLab, rng);
+        NeutronState2D sec{
+            result.primary.x,
+            result.primary.y,
+            secUx,
+            secUy,
             halfEnergy};
         result.spawnedSecondaries.push_back(sec);
     }

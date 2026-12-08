@@ -13,9 +13,10 @@ enum class CollisionType
 enum class StepOutcome
 {
     Scattered,
-    Reflected,
+    Absorbed,
     Transmitted,
-    Absorbed
+    Reflected,
+    Leaked
 };
 
 struct NeutronState
@@ -25,23 +26,42 @@ struct NeutronState
     double energyMeV = 2.5;
 };
 
+struct NeutronState2D
+{
+    double x = 0.0;
+    double y = 0.0;
+    double ux = 1.0; // unit direction x
+    double uy = 0.0; // unit direction y
+    double energyMeV = 2.5;
+};
+
 struct MultiChannelStepResult
 {
     StepOutcome outcome = StepOutcome::Scattered;
     NeutronState primary;
-    std::vector<NeutronState> spawnedSecondaries; // e.g., extra neutron from (n,2n)
+    std::vector<NeutronState> spawnedSecondaries; // eg: extra neutron from (n,2n)
+};
+
+struct MultiChannelStepResult2D
+{
+    StepOutcome outcome = StepOutcome::Scattered;
+    NeutronState2D primary;
+    std::vector<NeutronState2D> spawnedSecondaries; // eg: extra neutron from (n,2n)
 };
 
 double sampleFreePath(double sigmaTotal, std::mt19937_64 &rng);
 
 CollisionType handleCollision(double sigmaAbs, double sigmaTotal, std::mt19937_64 &rng);
 
-StepOutcome stepNeutron(double &position,
-                        int &direction,
-                        double slabThickness,
-                        double sigmaAbs,
-                        double sigmaTotal,
-                        std::mt19937_64 &rng);
+StepOutcome stepNeutron2D(double &x,
+                          double &y,
+                          double &ux,
+                          double &uy,
+                          double slabThickness,
+                          double slabWidth,
+                          double sigmaAbs,
+                          double sigmaTotal,
+                          std::mt19937_64 &rng);
 
 MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
                                                double slabThickness,
@@ -55,3 +75,17 @@ MultiChannelStepResult stepNeutronMultiChannel(const NeutronState &state,
                                                bool useMf4Angles,
                                                bool useMf6Distributions,
                                                std::mt19937_64 &rng);
+
+MultiChannelStepResult2D stepNeutronMultiChannel2D(const NeutronState2D &state,
+                                                   double slabThickness,
+                                                   double slabWidth,
+                                                   const ReactionChannelMap &mf3Channels,
+                                                   const Mf4ChannelMap &mf4Channels,
+                                                   const Mf6ChannelMap &mf6Channels,
+                                                   double numberDensityCm3,
+                                                   double targetMassA,
+                                                   int captureMt,
+                                                   int n2nMt,
+                                                   bool useMf4Angles,
+                                                   bool useMf6Distributions,
+                                                   std::mt19937_64 &rng);
