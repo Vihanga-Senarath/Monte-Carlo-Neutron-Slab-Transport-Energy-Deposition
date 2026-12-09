@@ -11,7 +11,10 @@ extern "C"
     {
         size_t num_neutrons;
         double slab_thickness_cm;
+        double slab_width_cm;
         int num_bins;
+        int num_bins_x;
+        int num_bins_y;
         double initial_energy_mev;
         double number_density_cm3;
         double target_mass_a;
@@ -27,6 +30,7 @@ extern "C"
         size_t absorbed_count;
         size_t transmitted_count;
         size_t reflected_count;
+        size_t leaked_count;
         size_t spawned_secondaries_count;
         double total_deposited_energy_mev;
         int error_code;
@@ -35,6 +39,7 @@ extern "C"
     int run_slab_simulation(
         const FfiSimConfig *config,
         double *out_bin_energies,
+        double *out_deposit_2d,
         FfiSimSummary *out_summary);
 
 #ifdef __cplusplus
