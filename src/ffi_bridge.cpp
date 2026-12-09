@@ -23,15 +23,35 @@ namespace
         SimulationConfig cfg;
         cfg.numNeutrons = ffiCfg.num_neutrons;
         cfg.slabThickness = ffiCfg.slab_thickness_cm;
-        cfg.numBins = ffiCfg.num_bins;
+        if (ffiCfg.slab_width_cm > 0.0)
+        {
+            cfg.slabWidth = ffiCfg.slab_width_cm;
+        }
+        if (ffiCfg.num_bins_x > 0)
+        {
+            cfg.numBinsX = ffiCfg.num_bins_x;
+        }
+        if (ffiCfg.num_bins_y > 0)
+        {
+            cfg.numBinsY = ffiCfg.num_bins_y;
+        }
         cfg.neutronEnergy = ffiCfg.initial_energy_mev;
         cfg.numberDensityCm3 = ffiCfg.number_density_cm3;
-        cfg.targetMassA = ffiCfg.target_mass_a;
-        cfg.captureMt = ffiCfg.capture_mt;
-        cfg.n2nMt = ffiCfg.n2n_mt;
+        if (ffiCfg.target_mass_a > 0.0)
+        {
+            cfg.targetMassA = ffiCfg.target_mass_a;
+        }
+        if (ffiCfg.capture_mt > 0)
+        {
+            cfg.captureMt = ffiCfg.capture_mt;
+        }
+        if (ffiCfg.n2n_mt > 0)
+        {
+            cfg.n2nMt = ffiCfg.n2n_mt;
+        }
         cfg.useMf4AngularDistributions = (ffiCfg.use_mf4_angles != 0);
         cfg.useMf6EnergyAngleDistributions = (ffiCfg.use_mf6_distributions != 0);
-        cfg.endfFilePath = (ffiCfg.endf_file_path != nullptr)
+        cfg.endfFilePath = (ffiCfg.endf_file_path != nullptr && ffiCfg.endf_file_path[0] != '\0')
                                ? std::string(ffiCfg.endf_file_path)
                                : std::string("endf_files/n-026_Fe_056.endf");
         return cfg;
@@ -46,18 +66,54 @@ namespace
         summary->absorbed_count = 0;
         summary->transmitted_count = 0;
         summary->reflected_count = 0;
+        summary->leaked_count = 0;
         summary->spawned_secondaries_count = 0;
         summary->total_deposited_energy_mev = 0.0;
         summary->error_code = errorCode;
+    }
+
+    void addDeposit2D(
+        double *outDeposit2D,
+        const SimulationConfig &cfg,
+        double x,
+        double y,
+        double energyMeV)
+    {
+        if (outDeposit2D == nullptr || cfg.numBinsX <= 0 || cfg.numBinsY <= 0 || energyMeV <= 0.0)
+        {
+            return;
+        }
+
+        const double dx = cfg.binWidthX();
+        const double dy = cfg.binWidthY();
+        if (dx <= 0.0 || dy <= 0.0)
+        {
+            return;
+        }
+
+        const int ix = std::clamp(static_cast<int>(x / dx), 0, cfg.numBinsX - 1);
+        const int iy = std::clamp(static_cast<int>(y / dy), 0, cfg.numBinsY - 1);
+        const std::size_t idx2D =
+            static_cast<std::size_t>(iy) * static_cast<std::size_t>(cfg.numBinsX) +
+            static_cast<std::size_t>(ix);
+
+        outDeposit2D[idx2D] += energyMeV;
     }
 } // namespace
 
 extern "C" int run_slab_simulation(
     const FfiSimConfig *config,
     double *out_bin_energies,
+    double *out_deposit_2d,
     FfiSimSummary *out_summary)
 {
-    if (config == nullptr || out_bin_energies == nullptr || out_summary == nullptr)
+    if (config == nullptr || out_deposit_2d == nullptr || out_summary == nullptr)
+    {
+        zeroSummary(out_summary, kErrNullPointer);
+        return kErrNullPointer;
+    }
+
+    if (config->num_bins > 0 && out_bin_energies == nullptr)
     {
         zeroSummary(out_summary, kErrNullPointer);
         return kErrNullPointer;
@@ -65,7 +121,8 @@ extern "C" int run_slab_simulation(
 
     zeroSummary(out_summary, kOk);
 
-    if (config->num_bins <= 0 || config->slab_thickness_cm <= 0.0 ||
+    if (config->num_bins < 0 || config->num_bins_x <= 0 || config->num_bins_y <= 0 ||
+        config->slab_thickness_cm <= 0.0 || config->slab_width_cm <= 0.0 ||
         config->initial_energy_mev <= 0.0 || config->number_density_cm3 <= 0.0)
     {
         out_summary->error_code = kErrInvalidConfig;
@@ -104,28 +161,40 @@ extern "C" int run_slab_simulation(
             loadEndfMf6Channels(cfg.endfFilePath, targetMts, mf6Channels);
         }
 
-        std::fill_n(out_bin_energies, cfg.numBins, 0.0);
+        if (config->num_bins > 0 && out_bin_energies != nullptr)
+        {
+            std::fill_n(out_bin_energies, config->num_bins, 0.0);
+        }
 
-        const double binWidth = cfg.binWidth();
+        const std::size_t grid2dSize =
+            static_cast<std::size_t>(cfg.numBinsX) * static_cast<std::size_t>(cfg.numBinsY);
+        std::fill_n(out_deposit_2d, grid2dSize, 0.0);
+
+        const double binWidth1D = (config->num_bins > 0)
+                                      ? (cfg.slabThickness / static_cast<double>(config->num_bins))
+                                      : 0.0;
+
         std::random_device rd;
         std::mt19937_64 rng(rd());
 
-        auto runHistory = [&](NeutronState initial)
+        auto runHistory = [&](NeutronState2D initial)
         {
-            std::vector<NeutronState> queue;
+            std::vector<NeutronState2D> queue;
             queue.push_back(initial);
 
             while (!queue.empty())
             {
-                NeutronState state = queue.back();
+                NeutronState2D state = queue.back();
                 queue.pop_back();
 
                 StepOutcome outcome = StepOutcome::Scattered;
                 while (outcome == StepOutcome::Scattered)
                 {
-                    MultiChannelStepResult stepRes = stepNeutronMultiChannel(
+                    const double prevEnergy = state.energyMeV;
+                    MultiChannelStepResult2D stepRes = stepNeutronMultiChannel2D(
                         state,
                         cfg.slabThickness,
+                        cfg.slabWidth,
                         mf3Channels,
                         mf4Channels,
                         mf6Channels,
@@ -140,7 +209,9 @@ extern "C" int run_slab_simulation(
                     state = stepRes.primary;
                     outcome = stepRes.outcome;
 
-                    for (const NeutronState &sec : stepRes.spawnedSecondaries)
+                    (void)prevEnergy;
+
+                    for (const NeutronState2D &sec : stepRes.spawnedSecondaries)
                     {
                         if (out_summary->spawned_secondaries_count < cfg.maxSecondaryNeutrons)
                         {
@@ -154,11 +225,17 @@ extern "C" int run_slab_simulation(
                 {
                 case StepOutcome::Absorbed:
                 {
-                    const int bin = static_cast<int>(state.position / binWidth);
-                    if (bin >= 0 && bin < cfg.numBins)
+                    if (config->num_bins > 0 && out_bin_energies != nullptr && binWidth1D > 0.0)
                     {
-                        out_bin_energies[bin] += state.energyMeV;
+                        const int bin = static_cast<int>(state.x / binWidth1D);
+                        if (bin >= 0 && bin < config->num_bins)
+                        {
+                            out_bin_energies[bin] += state.energyMeV;
+                        }
                     }
+
+                    addDeposit2D(out_deposit_2d, cfg, state.x, state.y, state.energyMeV);
+
                     out_summary->total_deposited_energy_mev += state.energyMeV;
                     ++out_summary->absorbed_count;
                     break;
@@ -169,6 +246,9 @@ extern "C" int run_slab_simulation(
                 case StepOutcome::Reflected:
                     ++out_summary->reflected_count;
                     break;
+                case StepOutcome::Leaked:
+                    ++out_summary->leaked_count;
+                    break;
                 case StepOutcome::Scattered:
                     break;
                 }
@@ -177,7 +257,7 @@ extern "C" int run_slab_simulation(
 
         for (std::size_t i = 0; i < cfg.numNeutrons; ++i)
         {
-            NeutronState primary{0.0, 1, cfg.neutronEnergy};
+            NeutronState2D primary{0.0, 0.5 * cfg.slabWidth, 1.0, 0.0, cfg.neutronEnergy};
             runHistory(primary);
         }
 

@@ -16,7 +16,10 @@ class SimulationConfigPanel extends StatelessWidget {
     required this.onUseEndfFileChanged,
     required this.neutronsController,
     required this.thicknessController,
+    required this.widthController,
     required this.binsController,
+    required this.binsXController,
+    required this.binsYController,
     required this.energyController,
     required this.densityController,
     required this.massController,
@@ -36,7 +39,10 @@ class SimulationConfigPanel extends StatelessWidget {
   final ValueChanged<bool> onUseEndfFileChanged;
   final TextEditingController neutronsController;
   final TextEditingController thicknessController;
+  final TextEditingController widthController;
   final TextEditingController binsController;
+  final TextEditingController binsXController;
+  final TextEditingController binsYController;
   final TextEditingController energyController;
   final TextEditingController densityController;
   final TextEditingController massController;
@@ -314,15 +320,51 @@ class SimulationConfigPanel extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
-                        controller: binsController,
+                        controller: widthController,
                         decoration: _brutalInputDecoration(
                           context,
-                          labelText: 'Num Bins',
+                          labelText: 'Width',
+                          suffixText: 'cm',
                         ),
                         keyboardType: TextInputType.number,
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: binsXController,
+                        decoration: _brutalInputDecoration(
+                          context,
+                          labelText: 'Bins X',
+                        ),
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: binsYController,
+                        decoration: _brutalInputDecoration(
+                          context,
+                          labelText: 'Bins Y',
+                        ),
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: binsController,
+                  decoration: _brutalInputDecoration(
+                    context,
+                    labelText: '1D Depth Bins',
+                  ),
+                  keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 10),
                 TextField(
