@@ -122,6 +122,7 @@ flowchart TD
 - [Verification & Physics Validation](docs/verification.md) - Conservation checks, pure-absorption tests, and 1D baseline references.
 - [MF=4 & MF=6 Distributions](docs/distributions_mf4_mf6.md) - Toggle study at 2.5 MeV and 14.0 MeV with (n,2n) secondary analysis.
 - [Runtime & Scaling Benchmarks](docs/benchmarks.md) - Compiler flags (-O0, -O2, -O3), particle scaling, and thickness sweeps.
+- [2D Slab Transport Benchmarks](docs/benchmarks_2d.md) - Lateral width sweeps (2.0 cm to 50.0 cm) at 2.5 MeV and 14.0 MeV with side-leakage and runtime scaling.
 
 ## Screenshots
 
@@ -132,7 +133,6 @@ flowchart TD
 
 ## Next Steps
 
-- **2D Benchmarks:** Benchmark 2D (x, y) runs across slabWidth, energies, and nuclides against 1D baselines.
 - **FFI & Flutter UI:** Expose 2D grid settings, Leaked counts, and 2D deposit outputs through ffi_bridge and the UI.
 - **Multi-Threading:** Parallelize neutron histories with std::thread or OpenMP.
 - **3D Extension:** Expand from 2D (x, y) to 3D (x, y, z) after 2D validation.
