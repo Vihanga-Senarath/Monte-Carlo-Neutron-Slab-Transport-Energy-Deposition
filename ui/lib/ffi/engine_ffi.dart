@@ -1,5 +1,6 @@
 import 'dart:ffi';
 import 'dart:io';
+
 import 'package:ffi/ffi.dart';
 
 final class FfiSimConfig extends Struct {
@@ -9,8 +10,17 @@ final class FfiSimConfig extends Struct {
   @Double()
   external double slabThicknessCm;
 
+  @Double()
+  external double slabWidthCm;
+
   @Int32()
   external int numBins;
+
+  @Int32()
+  external int numBinsX;
+
+  @Int32()
+  external int numBinsY;
 
   @Double()
   external double initialEnergyMev;
@@ -47,6 +57,9 @@ final class FfiSimSummary extends Struct {
   external int reflectedCount;
 
   @Size()
+  external int leakedCount;
+
+  @Size()
   external int spawnedSecondariesCount;
 
   @Double()
@@ -56,19 +69,19 @@ final class FfiSimSummary extends Struct {
   external int errorCode;
 }
 
-typedef _RunSlabSimulationNative =
-    Int32 Function(
-      Pointer<FfiSimConfig> config,
-      Pointer<Double> outBinEnergies,
-      Pointer<FfiSimSummary> outSummary,
-    );
+typedef _RunSlabSimulationNative = Int32 Function(
+  Pointer<FfiSimConfig> config,
+  Pointer<Double> outBinEnergies,
+  Pointer<Double> outDeposit2d,
+  Pointer<FfiSimSummary> outSummary,
+);
 
-typedef _RunSlabSimulationDart =
-    int Function(
-      Pointer<FfiSimConfig> config,
-      Pointer<Double> outBinEnergies,
-      Pointer<FfiSimSummary> outSummary,
-    );
+typedef _RunSlabSimulationDart = int Function(
+  Pointer<FfiSimConfig> config,
+  Pointer<Double> outBinEnergies,
+  Pointer<Double> outDeposit2d,
+  Pointer<FfiSimSummary> outSummary,
+);
 
 class NeutronEngineFfi {
   NeutronEngineFfi({String? libraryPath})
@@ -89,7 +102,7 @@ class NeutronEngineFfi {
       return DynamicLibrary.open(customPath);
     }
     if (Platform.isWindows) {
-      return DynamicLibrary.open('build/neutron_sim.dll');
+      return DynamicLibrary.open('build\\neutron_sim.dll');
     } else if (Platform.isMacOS) {
       return DynamicLibrary.open('build/libneutron_sim.dylib');
     } else {
@@ -100,7 +113,10 @@ class NeutronEngineFfi {
   int runSimulation({
     required int numNeutrons,
     required double slabThicknessCm,
+    required double slabWidthCm,
     required int numBins,
+    required int numBinsX,
+    required int numBinsY,
     required double initialEnergyMev,
     required double numberDensityCm3,
     required double targetMassA,
@@ -109,11 +125,16 @@ class NeutronEngineFfi {
     required bool useMf4Angles,
     required bool useMf6Distributions,
     required String endfFilePath,
-    required List<double> outBinEnergies,
+    List<double>? outBinEnergies,
+    required List<double> outDeposit2d,
     required void Function(FfiSimSummary summary) onSummaryReady,
   }) {
+    final safeBins1D = numBins > 0 ? numBins : 0;
+    final grid2dCount = numBinsX * numBinsY;
+
     final cfgPtr = calloc<FfiSimConfig>();
-    final binsPtr = calloc<Double>(numBins);
+    final bins1dPtr = safeBins1D > 0 ? calloc<Double>(safeBins1D) : nullptr;
+    final deposit2dPtr = calloc<Double>(grid2dCount);
     final summaryPtr = calloc<FfiSimSummary>();
     final pathPtr = endfFilePath.toNativeUtf8();
 
@@ -121,7 +142,10 @@ class NeutronEngineFfi {
       cfgPtr.ref
         ..numNeutrons = numNeutrons
         ..slabThicknessCm = slabThicknessCm
-        ..numBins = numBins
+        ..slabWidthCm = slabWidthCm
+        ..numBins = safeBins1D
+        ..numBinsX = numBinsX
+        ..numBinsY = numBinsY
         ..initialEnergyMev = initialEnergyMev
         ..numberDensityCm3 = numberDensityCm3
         ..targetMassA = targetMassA
@@ -131,23 +155,34 @@ class NeutronEngineFfi {
         ..useMf6Distributions = useMf6Distributions ? 1 : 0
         ..endfFilePath = pathPtr;
 
-      for (int i = 0; i < numBins; i++) {
-        binsPtr[i] = 0.0;
+      for (int i = 0; i < safeBins1D; i++) {
+        bins1dPtr[i] = 0.0;
+      }
+      for (int i = 0; i < grid2dCount; i++) {
+        deposit2dPtr[i] = 0.0;
       }
 
-      final status = _runSim(cfgPtr, binsPtr, summaryPtr);
+      final status = _runSim(cfgPtr, bins1dPtr, deposit2dPtr, summaryPtr);
 
-      outBinEnergies.clear();
-      for (int i = 0; i < numBins; i++) {
-        outBinEnergies.add(binsPtr[i]);
+      if (outBinEnergies != null && safeBins1D > 0) {
+        outBinEnergies
+          ..clear()
+          ..addAll(List<double>.generate(safeBins1D, (i) => bins1dPtr[i]));
       }
+
+      outDeposit2d
+        ..clear()
+        ..addAll(List<double>.generate(grid2dCount, (i) => deposit2dPtr[i]));
 
       onSummaryReady(summaryPtr.ref);
       return status;
     } finally {
       calloc.free(pathPtr);
       calloc.free(summaryPtr);
-      calloc.free(binsPtr);
+      calloc.free(deposit2dPtr);
+      if (bins1dPtr != nullptr) {
+        calloc.free(bins1dPtr);
+      }
       calloc.free(cfgPtr);
     }
   }

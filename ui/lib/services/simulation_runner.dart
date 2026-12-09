@@ -30,9 +30,12 @@ Future<SimResult> executeSimulationInIsolate(SimConfigInput input) async {
   return Isolate.run(() {
     final engine = NeutronEngineFfi(libraryPath: resolvedLibPath);
     final bins = <double>[];
+    final deposit2d = <double>[];
+
     late int absorbed;
     late int transmitted;
     late int reflected;
+    late int leaked;
     late int secondaries;
     late double totalEnergy;
     late int errCode;
@@ -40,7 +43,10 @@ Future<SimResult> executeSimulationInIsolate(SimConfigInput input) async {
     final status = engine.runSimulation(
       numNeutrons: input.numNeutrons,
       slabThicknessCm: input.slabThicknessCm,
+      slabWidthCm: input.slabWidthCm,
       numBins: input.numBins,
+      numBinsX: input.numBinsX,
+      numBinsY: input.numBinsY,
       initialEnergyMev: input.initialEnergyMev,
       numberDensityCm3: input.numberDensityCm3,
       targetMassA: input.targetMassA,
@@ -50,10 +56,12 @@ Future<SimResult> executeSimulationInIsolate(SimConfigInput input) async {
       useMf6Distributions: input.useMf6Distributions,
       endfFilePath: resolvedEndfPath,
       outBinEnergies: bins,
+      outDeposit2d: deposit2d,
       onSummaryReady: (summary) {
         absorbed = summary.absorbedCount;
         transmitted = summary.transmittedCount;
         reflected = summary.reflectedCount;
+        leaked = summary.leakedCount;
         secondaries = summary.spawnedSecondariesCount;
         totalEnergy = summary.totalDepositedEnergyMev;
         errCode = summary.errorCode;
@@ -64,11 +72,16 @@ Future<SimResult> executeSimulationInIsolate(SimConfigInput input) async {
       absorbedCount: absorbed,
       transmittedCount: transmitted,
       reflectedCount: reflected,
+      leakedCount: leaked,
       spawnedSecondariesCount: secondaries,
       totalDepositedEnergyMev: totalEnergy,
       errorCode: status != 0 && errCode == 0 ? status : errCode,
       binEnergiesMev: bins,
+      deposit2dMev: deposit2d,
       slabThicknessCm: input.slabThicknessCm,
+      slabWidthCm: input.slabWidthCm,
+      numBinsX: input.numBinsX,
+      numBinsY: input.numBinsY,
     );
   });
 }
