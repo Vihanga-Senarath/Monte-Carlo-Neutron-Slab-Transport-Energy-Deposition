@@ -132,7 +132,6 @@ flowchart TD
 
 ## Next Steps
 
-- **2D Benchmarks:** Benchmark 2D (x, y) runs across slabWidth, energies, and nuclides against 1D baselines.
 - **FFI & Flutter UI:** Expose 2D grid settings, Leaked counts, and 2D deposit outputs through ffi_bridge and the UI.
 - **Multi-Threading:** Parallelize neutron histories with std::thread or OpenMP.
 - **3D Extension:** Expand from 2D (x, y) to 3D (x, y, z) after 2D validation.
