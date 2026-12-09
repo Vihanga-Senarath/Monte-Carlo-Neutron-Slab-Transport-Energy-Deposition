@@ -177,22 +177,24 @@ extern "C" int run_slab_simulation(
         std::random_device rd;
         std::mt19937_64 rng(rd());
 
-        auto runHistory = [&](NeutronState initial)
+        auto runHistory = [&](NeutronState2D initial)
         {
-            std::vector<NeutronState> queue;
+            std::vector<NeutronState2D> queue;
             queue.push_back(initial);
 
             while (!queue.empty())
             {
-                NeutronState state = queue.back();
+                NeutronState2D state = queue.back();
                 queue.pop_back();
 
                 StepOutcome outcome = StepOutcome::Scattered;
                 while (outcome == StepOutcome::Scattered)
                 {
-                    MultiChannelStepResult stepRes = stepNeutronMultiChannel(
+                    const double prevEnergy = state.energyMeV;
+                    MultiChannelStepResult2D stepRes = stepNeutronMultiChannel2D(
                         state,
                         cfg.slabThickness,
+                        cfg.slabWidth,
                         mf3Channels,
                         mf4Channels,
                         mf6Channels,
@@ -207,7 +209,9 @@ extern "C" int run_slab_simulation(
                     state = stepRes.primary;
                     outcome = stepRes.outcome;
 
-                    for (const NeutronState &sec : stepRes.spawnedSecondaries)
+                    (void)prevEnergy;
+
+                    for (const NeutronState2D &sec : stepRes.spawnedSecondaries)
                     {
                         if (out_summary->spawned_secondaries_count < cfg.maxSecondaryNeutrons)
                         {
@@ -223,16 +227,14 @@ extern "C" int run_slab_simulation(
                 {
                     if (config->num_bins > 0 && out_bin_energies != nullptr && binWidth1D > 0.0)
                     {
-                        const int bin = static_cast<int>(state.position / binWidth1D);
+                        const int bin = static_cast<int>(state.x / binWidth1D);
                         if (bin >= 0 && bin < config->num_bins)
                         {
                             out_bin_energies[bin] += state.energyMeV;
                         }
                     }
 
-                    const double posX = state.position;
-                    const double posY = 0.5 * cfg.slabWidth;
-                    addDeposit2D(out_deposit_2d, cfg, posX, posY, state.energyMeV);
+                    addDeposit2D(out_deposit_2d, cfg, state.x, state.y, state.energyMeV);
 
                     out_summary->total_deposited_energy_mev += state.energyMeV;
                     ++out_summary->absorbed_count;
@@ -255,7 +257,7 @@ extern "C" int run_slab_simulation(
 
         for (std::size_t i = 0; i < cfg.numNeutrons; ++i)
         {
-            NeutronState primary{0.0, 1, cfg.neutronEnergy};
+            NeutronState2D primary{0.0, 0.5 * cfg.slabWidth, 1.0, 0.0, cfg.neutronEnergy};
             runHistory(primary);
         }
 
