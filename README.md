@@ -124,6 +124,7 @@ flowchart TD
 - [MF=4 & MF=6 Distributions](docs/distributions_mf4_mf6.md) - Toggle study at 2.5 MeV and 14.0 MeV with (n,2n) secondary analysis.
 - [Runtime & Scaling Benchmarks](docs/benchmarks.md) - Compiler flags (-O0, -O2, -O3), particle scaling, and thickness sweeps.
 - [2D Slab Transport Benchmarks](docs/benchmarks_2d.md) - Lateral width sweeps (2.0 cm to 50.0 cm) at 2.5 MeV and 14.0 MeV with side-leakage and runtime scaling.
+- [Multi-Threading Benchmarks](docs/benchmarks_multithreading.md) - std::thread scaling across 1–16 threads, slab thicknesses (2.0 cm to 20.0 cm), and particle counts (100k to 1M).
 
 ## Screenshots
 
