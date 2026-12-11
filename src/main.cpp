@@ -2,12 +2,33 @@
 #include "io.hpp"
 #include "transport.hpp"
 #include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <iostream>
 #include <random>
+#include <thread>
 #include <vector>
 
 namespace
 {
+    struct ThreadTallies
+    {
+        std::size_t absorbed = 0;
+        std::size_t transmitted = 0;
+        std::size_t reflected = 0;
+        std::size_t leaked = 0;
+        std::size_t spawnedSecondaries = 0;
+        std::vector<double> energyDeposit2D;
+        std::vector<double> energyDeposit1D;
+
+        ThreadTallies(std::size_t bins2D, std::size_t bins1D)
+            : energyDeposit2D(bins2D, 0.0),
+              energyDeposit1D(bins1D, 0.0)
+        {
+        }
+    };
+
     void depositEnergy2D(std::vector<double> &grid2D,
                          std::vector<double> &depthProfile1D,
                          double x,
@@ -36,6 +57,24 @@ namespace
         grid2D[idx2D] += energyMeV;
         depthProfile1D[static_cast<std::size_t>(ix)] += energyMeV;
     }
+
+    std::size_t chooseThreadCount(std::size_t numNeutrons)
+    {
+        const unsigned int hw = std::thread::hardware_concurrency();
+        const std::size_t maxThreads = (hw > 0) ? static_cast<std::size_t>(hw) : 4;
+        const std::size_t safeNeutrons = std::max<std::size_t>(1, numNeutrons);
+        return std::min<std::size_t>(maxThreads, safeNeutrons);
+    }
+
+    std::mt19937_64 makeThreadRng(std::uint64_t baseSeed, std::size_t threadIdx)
+    {
+        std::seed_seq seq{
+            static_cast<std::uint32_t>(baseSeed & 0xffffffffULL),
+            static_cast<std::uint32_t>(baseSeed >> 32),
+            static_cast<std::uint32_t>(threadIdx & 0xffffffffULL),
+            static_cast<std::uint32_t>(threadIdx >> 32)};
+        return std::mt19937_64(seq);
+    }
 } // namespace
 
 int main()
@@ -48,12 +87,11 @@ int main()
         return 1;
     }
 
-    std::random_device rd;
-    std::mt19937_64 rng(rd());
-
     const std::size_t binsX = static_cast<std::size_t>(simulationConfig.numBinsX);
     const std::size_t binsY = static_cast<std::size_t>(simulationConfig.numBinsY);
-    std::vector<double> energyDeposit2D(binsX * binsY, 0.0);
+    const std::size_t bins2D = binsX * binsY;
+
+    std::vector<double> energyDeposit2D(bins2D, 0.0);
     std::vector<double> energyDeposit1D(binsX, 0.0);
 
     const double startX = 0.0;
@@ -65,49 +103,98 @@ int main()
     std::size_t leakedCount = 0;
     std::size_t spawnedSecondaryCount = 0;
 
+    const std::size_t numThreads = chooseThreadCount(simulationConfig.numNeutrons);
+    const std::size_t baseChunk = simulationConfig.numNeutrons / numThreads;
+    const std::size_t remainder = simulationConfig.numNeutrons % numThreads;
+    const std::uint64_t baseSeed = 20261211ULL;
+
+    std::vector<ThreadTallies> threadTallies;
+    threadTallies.reserve(numThreads);
+    for (std::size_t t = 0; t < numThreads; ++t)
+    {
+        threadTallies.emplace_back(bins2D, binsX);
+    }
+
+    std::vector<std::thread> workers;
+    workers.reserve(numThreads);
+
+    double transportMs = 0.0;
+
     if (simulationConfig.pureAbsorptionMode)
     {
-        for (std::size_t i = 0; i < simulationConfig.numNeutrons; ++i)
+        std::cout << "Running pureAbsorptionMode: " << simulationConfig.numNeutrons
+                  << " neutrons on " << numThreads << " threads...\n";
+
+        const auto tStart = std::chrono::steady_clock::now();
+
+        std::size_t nextStart = 0;
+        for (std::size_t t = 0; t < numThreads; ++t)
         {
-            double x = startX;
-            double y = startY;
-            double ux = 1.0;
-            double uy = 0.0;
-            const double neutronEnergy = simulationConfig.neutronEnergy;
+            const std::size_t count = baseChunk + (t < remainder ? 1 : 0);
+            const std::size_t startIdx = nextStart;
+            const std::size_t endIdx = startIdx + count;
+            nextStart = endIdx;
 
-            StepOutcome outcome = StepOutcome::Scattered;
-            while (outcome == StepOutcome::Scattered)
-            {
-                outcome = stepNeutron2D(x,
+            workers.emplace_back([&, t, startIdx, endIdx]()
+                                 {
+                std::mt19937_64 rng = makeThreadRng(baseSeed, t);
+                ThreadTallies &local = threadTallies[t];
+
+                for (std::size_t i = startIdx; i < endIdx; ++i)
+                {
+                    double x = startX;
+                    double y = startY;
+                    double ux = 1.0;
+                    double uy = 0.0;
+                    const double neutronEnergy = simulationConfig.neutronEnergy;
+
+                    StepOutcome outcome = StepOutcome::Scattered;
+                    while (outcome == StepOutcome::Scattered)
+                    {
+                        outcome = stepNeutron2D(x,
+                                                y,
+                                                ux,
+                                                uy,
+                                                simulationConfig.slabThickness,
+                                                simulationConfig.slabWidth,
+                                                simulationConfig.sigmaAbs,
+                                                simulationConfig.sigmaTotal,
+                                                rng);
+                    }
+
+                    switch (outcome)
+                    {
+                    case StepOutcome::Absorbed:
+                        depositEnergy2D(local.energyDeposit2D,
+                                        local.energyDeposit1D,
+                                        x,
                                         y,
-                                        ux,
-                                        uy,
-                                        simulationConfig.slabThickness,
-                                        simulationConfig.slabWidth,
-                                        simulationConfig.sigmaAbs,
-                                        simulationConfig.sigmaTotal,
-                                        rng);
-            }
-
-            switch (outcome)
-            {
-            case StepOutcome::Absorbed:
-                depositEnergy2D(energyDeposit2D, energyDeposit1D, x, y, neutronEnergy, simulationConfig);
-                ++absorbedCount;
-                break;
-            case StepOutcome::Transmitted:
-                ++transmittedCount;
-                break;
-            case StepOutcome::Reflected:
-                ++reflectedCount;
-                break;
-            case StepOutcome::Leaked:
-                ++leakedCount;
-                break;
-            case StepOutcome::Scattered:
-                break;
-            }
+                                        neutronEnergy,
+                                        simulationConfig);
+                        ++local.absorbed;
+                        break;
+                    case StepOutcome::Transmitted:
+                        ++local.transmitted;
+                        break;
+                    case StepOutcome::Reflected:
+                        ++local.reflected;
+                        break;
+                    case StepOutcome::Leaked:
+                        ++local.leaked;
+                        break;
+                    case StepOutcome::Scattered:
+                        break;
+                    }
+                } });
         }
+
+        for (std::thread &th : workers)
+        {
+            th.join();
+        }
+
+        const auto tEnd = std::chrono::steady_clock::now();
+        transportMs = std::chrono::duration<double, std::milli>(tEnd - tStart).count();
     }
     else
     {
@@ -167,81 +254,135 @@ int main()
 
         std::cout << "At E=" << initialEnergyEv << " eV: sigma_s=" << initialScatterBarns
                   << " b (Sigma_s=" << initialSigmaSCmInv << " cm^-1)\n";
+        std::cout << "Running multi-channel transport: " << simulationConfig.numNeutrons
+                  << " neutrons on " << numThreads << " threads...\n";
 
-        std::vector<NeutronState2D> neutronQueue;
-        neutronQueue.reserve(simulationConfig.numNeutrons);
-        for (std::size_t i = 0; i < simulationConfig.numNeutrons; ++i)
+        const auto tStart = std::chrono::steady_clock::now();
+
+        std::size_t nextStart = 0;
+        for (std::size_t t = 0; t < numThreads; ++t)
         {
-            neutronQueue.push_back(NeutronState2D{startX, startY, 1.0, 0.0, simulationConfig.neutronEnergy});
+            const std::size_t count = baseChunk + (t < remainder ? 1 : 0);
+            const std::size_t startIdx = nextStart;
+            const std::size_t endIdx = startIdx + count;
+            nextStart = endIdx;
+
+            workers.emplace_back([&, t, startIdx, endIdx]()
+                                 {
+                std::mt19937_64 rng = makeThreadRng(baseSeed, t);
+                ThreadTallies &local = threadTallies[t];
+
+                std::vector<NeutronState2D> localStack;
+                localStack.reserve(16);
+
+                for (std::size_t i = startIdx; i < endIdx; ++i)
+                {
+                    localStack.clear();
+                    localStack.push_back(NeutronState2D{
+                        startX,
+                        startY,
+                        1.0,
+                        0.0,
+                        simulationConfig.neutronEnergy});
+
+                    while (!localStack.empty())
+                    {
+                        NeutronState2D current = localStack.back();
+                        localStack.pop_back();
+
+                        MultiChannelStepResult2D stepResult;
+                        stepResult.outcome = StepOutcome::Scattered;
+                        stepResult.primary = current;
+
+                        while (stepResult.outcome == StepOutcome::Scattered)
+                        {
+                            stepResult = stepNeutronMultiChannel2D(
+                                stepResult.primary,
+                                simulationConfig.slabThickness,
+                                simulationConfig.slabWidth,
+                                channels,
+                                mf4Channels,
+                                mf6Channels,
+                                simulationConfig.numberDensityCm3,
+                                simulationConfig.targetMassA,
+                                simulationConfig.captureMt,
+                                simulationConfig.n2nMt,
+                                simulationConfig.useMf4AngularDistributions,
+                                simulationConfig.useMf6EnergyAngleDistributions,
+                                rng);
+
+                            for (const NeutronState2D &sec : stepResult.spawnedSecondaries)
+                            {
+                                if (local.spawnedSecondaries < simulationConfig.maxSecondaryNeutrons)
+                                {
+                                    localStack.push_back(sec);
+                                    ++local.spawnedSecondaries;
+                                }
+                            }
+                            stepResult.spawnedSecondaries.clear();
+                        }
+
+                        switch (stepResult.outcome)
+                        {
+                        case StepOutcome::Absorbed:
+                            depositEnergy2D(local.energyDeposit2D,
+                                            local.energyDeposit1D,
+                                            stepResult.primary.x,
+                                            stepResult.primary.y,
+                                            stepResult.primary.energyMeV,
+                                            simulationConfig);
+                            ++local.absorbed;
+                            break;
+                        case StepOutcome::Transmitted:
+                            ++local.transmitted;
+                            break;
+                        case StepOutcome::Reflected:
+                            ++local.reflected;
+                            break;
+                        case StepOutcome::Leaked:
+                            ++local.leaked;
+                            break;
+                        case StepOutcome::Scattered:
+                            break;
+                        }
+                    }
+                } });
         }
 
-        while (!neutronQueue.empty())
+        for (std::thread &th : workers)
         {
-            NeutronState2D current = neutronQueue.back();
-            neutronQueue.pop_back();
+            th.join();
+        }
 
-            MultiChannelStepResult2D stepResult;
-            stepResult.outcome = StepOutcome::Scattered;
-            stepResult.primary = current;
+        const auto tEnd = std::chrono::steady_clock::now();
+        transportMs = std::chrono::duration<double, std::milli>(tEnd - tStart).count();
+    }
 
-            while (stepResult.outcome == StepOutcome::Scattered)
-            {
-                stepResult = stepNeutronMultiChannel2D(stepResult.primary,
-                                                       simulationConfig.slabThickness,
-                                                       simulationConfig.slabWidth,
-                                                       channels,
-                                                       mf4Channels,
-                                                       mf6Channels,
-                                                       simulationConfig.numberDensityCm3,
-                                                       simulationConfig.targetMassA,
-                                                       simulationConfig.captureMt,
-                                                       simulationConfig.n2nMt,
-                                                       simulationConfig.useMf4AngularDistributions,
-                                                       simulationConfig.useMf6EnergyAngleDistributions,
-                                                       rng);
+    for (const ThreadTallies &local : threadTallies)
+    {
+        absorbedCount += local.absorbed;
+        transmittedCount += local.transmitted;
+        reflectedCount += local.reflected;
+        leakedCount += local.leaked;
+        spawnedSecondaryCount += local.spawnedSecondaries;
 
-                for (const NeutronState2D &sec : stepResult.spawnedSecondaries)
-                {
-                    if (spawnedSecondaryCount < simulationConfig.maxSecondaryNeutrons)
-                    {
-                        neutronQueue.push_back(sec);
-                        ++spawnedSecondaryCount;
-                    }
-                }
-                stepResult.spawnedSecondaries.clear();
-            }
-
-            switch (stepResult.outcome)
-            {
-            case StepOutcome::Absorbed:
-                depositEnergy2D(energyDeposit2D,
-                                energyDeposit1D,
-                                stepResult.primary.x,
-                                stepResult.primary.y,
-                                stepResult.primary.energyMeV,
-                                simulationConfig);
-                ++absorbedCount;
-                break;
-            case StepOutcome::Transmitted:
-                ++transmittedCount;
-                break;
-            case StepOutcome::Reflected:
-                ++reflectedCount;
-                break;
-            case StepOutcome::Leaked:
-                ++leakedCount;
-                break;
-            case StepOutcome::Scattered:
-                break;
-            }
+        for (std::size_t idx = 0; idx < bins2D; ++idx)
+        {
+            energyDeposit2D[idx] += local.energyDeposit2D[idx];
+        }
+        for (std::size_t idx = 0; idx < binsX; ++idx)
+        {
+            energyDeposit1D[idx] += local.energyDeposit1D[idx];
         }
     }
 
-    std::cout << "Spawned Secondaries: " << spawnedSecondaryCount << std::endl;
-    std::cout << "Absorbed Count: " << absorbedCount << std::endl;
-    std::cout << "Transmitted Count: " << transmittedCount << std::endl;
-    std::cout << "Reflected Count: " << reflectedCount << std::endl;
-    std::cout << "Leaked Count: " << leakedCount << std::endl;
+    std::cout << "Threads Used: " << numThreads << "\n";
+    std::cout << "Transport Time: " << transportMs << " ms\n";
+    std::cout << "Spawned Secondaries: " << spawnedSecondaryCount << "\n";
+    std::cout << "Absorbed Count: " << absorbedCount << "\n";
+    std::cout << "Transmitted Count: " << transmittedCount << "\n";
+    std::cout << "Reflected Count: " << reflectedCount << "\n";
+    std::cout << "Leaked Count: " << leakedCount << "\n";
 
     if (!writeDepositProfileCsv(simulationConfig.outputCsv, simulationConfig.slabThickness, energyDeposit1D))
     {
