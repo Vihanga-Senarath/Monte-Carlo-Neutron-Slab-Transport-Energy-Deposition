@@ -6,11 +6,11 @@
 
 ## Overview
 
-Monte Carlo neutron transport engine modeling free-path flight, MF=3 reaction channels, MF=4/MF=6 angular and energy-angle distributions, (n,2n) secondary queues, and spatial energy deposition across 1D slabs and 2D (x, y) cross sections.
+Monte Carlo neutron transport engine modeling free-path flight, MF=3 reaction channels, MF=4/MF=6 angular and energy-angle distributions, (n,2n) secondary queues, and spatial energy deposition across 1D slabs and 2D (x, y) cross sections, with `std::thread` multi-threading across neutron histories.
 
 ## Core Capabilities
 
-- **1D & 2D Transport:** Samples free paths ($s = -\ln(r)/\Sigma_t$) and selects MF=3 channels ($\Sigma_i = n\sigma_i$, $1\text{ b} = 10^{-24}\text{ cm}^2$) across 1D depth slabs or 2D [0, slabThickness] × [0, slabWidth] geometries, including pureAbsorptionMode via stepNeutron2D.
+- **1D & 2D Multi-Threaded Transport:** Samples free paths ($s = -\ln(r)/\Sigma_t$) and selects MF=3 channels ($\Sigma_i = n\sigma_i$, $1\text{ b} = 10^{-24}\text{ cm}^2$) across 1D depth slabs or 2D [0, slabThickness] × [0, slabWidth] geometries, parallelizing neutron histories with `std::thread`, per-thread RNGs, and thread-local tallies.
 - **Distributions & Kinematics:** Samples MF=4 and MF=6 distributions with 2D direction rotation (rotateDirection2D), 1D slab projection, two-body kinematics, and (n,2n) (MT=16) secondary neutron queueing.
 - **Tallies, Export & UI:** Tracks Absorbed, Transmitted, Reflected, Leaked, Spawned Secondaries, and Deposited Energy (MeV), writes 1D/2D CSV outputs, and runs simulations via dart:ffi in a Flutter desktop UI.
 
@@ -23,7 +23,7 @@ Place .endf files in endf_files/ and set parameters in src/config.hpp or the Flu
 Linux / macOS:
 ```bash
 mkdir -p build
-g++ -std=c++17 -O2 -Isrc src/main.cpp src/transport.cpp src/io.cpp -o build/main
+g++ -std=c++17 -O2 -pthread -Isrc src/main.cpp src/transport.cpp src/io.cpp -o build/main
 ./build/main
 ```
 
@@ -84,6 +84,7 @@ flutter run -d windows
 │   ├── verification.md
 │   ├── distributions_mf4_mf6.md
 │   ├── benchmarks.md
+│   ├── benchmarks_2d.md
 │   └── screenshots/
 ├── endf_files/
 ├── build/
@@ -97,7 +98,7 @@ flowchart LR
     ENDF["ENDF/B-VIII.1 (.endf)"] --> IO["io.hpp / io.cpp<br/>(MF=3, MF=4, MF=6)"]
     IO --> CORE["transport.hpp / transport.cpp<br/>(1D/2D Monte Carlo Engine)"]
     CFG["config.hpp"] --> CORE
-    CORE --> CLI["main.cpp<br/>(1D/2D CSV)"]
+    CORE --> CLI["main.cpp<br/>(std::thread CLI & 1D/2D CSV)"]
     CORE --> FFI["ffi_bridge.h / ffi_bridge.cpp"]
     CLI --> VIZ["viz/plot_deposit.py"]
     FFI --> UI["Flutter UI (Isolate + dart:ffi)"]
@@ -133,7 +134,6 @@ flowchart TD
 
 ## Next Steps
 
-- **Multi-Threading:** Parallelize neutron histories with std::thread or OpenMP.
 - **3D Extension:** Expand from 2D (x, y) to 3D (x, y, z) after 2D validation.
 - **Linear Algebra with Eigen:** Use Eigen where matrix or vector operations fit.
 
