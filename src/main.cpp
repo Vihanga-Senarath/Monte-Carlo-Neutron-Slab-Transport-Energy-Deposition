@@ -5,8 +5,11 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <random>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -19,43 +22,109 @@ namespace
         std::size_t reflected = 0;
         std::size_t leaked = 0;
         std::size_t spawnedSecondaries = 0;
+        std::vector<double> energyDeposit3D;
         std::vector<double> energyDeposit2D;
         std::vector<double> energyDeposit1D;
 
-        ThreadTallies(std::size_t bins2D, std::size_t bins1D)
-            : energyDeposit2D(bins2D, 0.0),
+        ThreadTallies(std::size_t bins3D, std::size_t bins2D, std::size_t bins1D)
+            : energyDeposit3D(bins3D, 0.0),
+              energyDeposit2D(bins2D, 0.0),
               energyDeposit1D(bins1D, 0.0)
         {
         }
     };
 
-    void depositEnergy2D(std::vector<double> &grid2D,
+    void depositEnergy3D(std::vector<double> &grid3D,
+                         std::vector<double> &grid2D,
                          std::vector<double> &depthProfile1D,
                          double x,
                          double y,
+                         double z,
                          double energyMeV,
                          const SimulationConfig &cfg)
     {
-        if (energyMeV <= 0.0 || cfg.numBinsX <= 0 || cfg.numBinsY <= 0)
+        if (energyMeV <= 0.0 || cfg.numBinsX <= 0 || cfg.numBinsY <= 0 || cfg.numBinsZ <= 0)
         {
             return;
         }
 
         const double dx = cfg.binWidthX();
         const double dy = cfg.binWidthY();
-        if (dx <= 0.0 || dy <= 0.0)
+        const double dz = cfg.binWidthZ();
+        if (dx <= 0.0 || dy <= 0.0 || dz <= 0.0)
         {
             return;
         }
 
         const int ix = std::clamp(static_cast<int>(x / dx), 0, cfg.numBinsX - 1);
         const int iy = std::clamp(static_cast<int>(y / dy), 0, cfg.numBinsY - 1);
+        const int iz = std::clamp(static_cast<int>(z / dz), 0, cfg.numBinsZ - 1);
 
-        const std::size_t idx2D =
-            static_cast<std::size_t>(iy) * static_cast<std::size_t>(cfg.numBinsX) +
-            static_cast<std::size_t>(ix);
+        const std::size_t nx = static_cast<std::size_t>(cfg.numBinsX);
+        const std::size_t ny = static_cast<std::size_t>(cfg.numBinsY);
+        const std::size_t ux = static_cast<std::size_t>(ix);
+        const std::size_t uy = static_cast<std::size_t>(iy);
+        const std::size_t uz = static_cast<std::size_t>(iz);
+
+        const std::size_t idx2D = uy * nx + ux;
+        const std::size_t idx3D = (uz * ny + uy) * nx + ux;
+
         grid2D[idx2D] += energyMeV;
-        depthProfile1D[static_cast<std::size_t>(ix)] += energyMeV;
+        grid3D[idx3D] += energyMeV;
+        depthProfile1D[ux] += energyMeV;
+    }
+
+    bool writeDepositGrid3DCsv(const std::string &filePath,
+                               const SimulationConfig &cfg,
+                               const std::vector<double> &grid3D)
+    {
+        if (cfg.outputCsv3D.empty() || filePath.empty() ||
+            cfg.numBinsX <= 0 || cfg.numBinsY <= 0 || cfg.numBinsZ <= 0)
+        {
+            return true;
+        }
+
+        const std::size_t nx = static_cast<std::size_t>(cfg.numBinsX);
+        const std::size_t ny = static_cast<std::size_t>(cfg.numBinsY);
+        const std::size_t nz = static_cast<std::size_t>(cfg.numBinsZ);
+        if (grid3D.size() < nx * ny * nz)
+        {
+            std::cerr << "Error: 3D energy deposit buffer smaller than expected grid size.\n";
+            return false;
+        }
+
+        std::ofstream out(filePath);
+        if (!out.is_open())
+        {
+            std::cerr << "Error: could not open 3D CSV output file: " << filePath << "\n";
+            return false;
+        }
+
+        const double dx = cfg.binWidthX();
+        const double dy = cfg.binWidthY();
+        const double dz = cfg.binWidthZ();
+
+        out << "ix,iy,iz,x_center_cm,y_center_cm,z_center_cm,deposited_energy_mev\n";
+        out << std::setprecision(10);
+
+        for (std::size_t iz = 0; iz < nz; ++iz)
+        {
+            const double zCenter = (static_cast<double>(iz) + 0.5) * dz;
+            for (std::size_t iy = 0; iy < ny; ++iy)
+            {
+                const double yCenter = (static_cast<double>(iy) + 0.5) * dy;
+                for (std::size_t ix = 0; ix < nx; ++ix)
+                {
+                    const double xCenter = (static_cast<double>(ix) + 0.5) * dx;
+                    const std::size_t idx = (iz * ny + iy) * nx + ix;
+                    out << ix << "," << iy << "," << iz << ","
+                        << xCenter << "," << yCenter << "," << zCenter << ","
+                        << grid3D[idx] << "\n";
+                }
+            }
+        }
+
+        return true;
     }
 
     std::size_t chooseThreadCount(std::size_t numNeutrons)
@@ -81,21 +150,33 @@ int main()
 {
     SimulationConfig simulationConfig;
 
-    if (simulationConfig.numBinsX <= 0 || simulationConfig.numBinsY <= 0)
+    if (simulationConfig.numBinsX <= 0 || simulationConfig.numBinsY <= 0 || simulationConfig.numBinsZ <= 0)
     {
-        std::cerr << "Error: numBinsX and numBinsY must be positive.\n";
+        std::cerr << "Error: numBinsX, numBinsY, and numBinsZ must be positive.\n";
+        return 1;
+    }
+
+    if (simulationConfig.slabThickness <= 0.0 ||
+        simulationConfig.slabWidth <= 0.0 ||
+        simulationConfig.slabDepth <= 0.0)
+    {
+        std::cerr << "Error: slabThickness, slabWidth, and slabDepth must be positive.\n";
         return 1;
     }
 
     const std::size_t binsX = static_cast<std::size_t>(simulationConfig.numBinsX);
     const std::size_t binsY = static_cast<std::size_t>(simulationConfig.numBinsY);
+    const std::size_t binsZ = static_cast<std::size_t>(simulationConfig.numBinsZ);
     const std::size_t bins2D = binsX * binsY;
+    const std::size_t bins3D = binsX * binsY * binsZ;
 
+    std::vector<double> energyDeposit3D(bins3D, 0.0);
     std::vector<double> energyDeposit2D(bins2D, 0.0);
     std::vector<double> energyDeposit1D(binsX, 0.0);
 
     const double startX = 0.0;
     const double startY = 0.5 * simulationConfig.slabWidth;
+    const double startZ = 0.5 * simulationConfig.slabDepth;
 
     std::size_t absorbedCount = 0;
     std::size_t transmittedCount = 0;
@@ -112,7 +193,7 @@ int main()
     threadTallies.reserve(numThreads);
     for (std::size_t t = 0; t < numThreads; ++t)
     {
-        threadTallies.emplace_back(bins2D, binsX);
+        threadTallies.emplace_back(bins3D, bins2D, binsX);
     }
 
     std::vector<std::thread> workers;
@@ -122,7 +203,7 @@ int main()
 
     if (simulationConfig.pureAbsorptionMode)
     {
-        std::cout << "Running pureAbsorptionMode: " << simulationConfig.numNeutrons
+        std::cout << "Running 3D pureAbsorptionMode: " << simulationConfig.numNeutrons
                   << " neutrons on " << numThreads << " threads...\n";
 
         const auto tStart = std::chrono::steady_clock::now();
@@ -144,19 +225,24 @@ int main()
                 {
                     double x = startX;
                     double y = startY;
+                    double z = startZ;
                     double ux = 1.0;
                     double uy = 0.0;
+                    double uz = 0.0;
                     const double neutronEnergy = simulationConfig.neutronEnergy;
 
                     StepOutcome outcome = StepOutcome::Scattered;
                     while (outcome == StepOutcome::Scattered)
                     {
-                        outcome = stepNeutron2D(x,
+                        outcome = stepNeutron3D(x,
                                                 y,
+                                                z,
                                                 ux,
                                                 uy,
+                                                uz,
                                                 simulationConfig.slabThickness,
                                                 simulationConfig.slabWidth,
+                                                simulationConfig.slabDepth,
                                                 simulationConfig.sigmaAbs,
                                                 simulationConfig.sigmaTotal,
                                                 rng);
@@ -165,10 +251,12 @@ int main()
                     switch (outcome)
                     {
                     case StepOutcome::Absorbed:
-                        depositEnergy2D(local.energyDeposit2D,
+                        depositEnergy3D(local.energyDeposit3D,
+                                        local.energyDeposit2D,
                                         local.energyDeposit1D,
                                         x,
                                         y,
+                                        z,
                                         neutronEnergy,
                                         simulationConfig);
                         ++local.absorbed;
@@ -254,7 +342,7 @@ int main()
 
         std::cout << "At E=" << initialEnergyEv << " eV: sigma_s=" << initialScatterBarns
                   << " b (Sigma_s=" << initialSigmaSCmInv << " cm^-1)\n";
-        std::cout << "Running multi-channel transport: " << simulationConfig.numNeutrons
+        std::cout << "Running 3D multi-channel transport: " << simulationConfig.numNeutrons
                   << " neutrons on " << numThreads << " threads...\n";
 
         const auto tStart = std::chrono::steady_clock::now();
@@ -272,34 +360,37 @@ int main()
                 std::mt19937_64 rng = makeThreadRng(baseSeed, t);
                 ThreadTallies &local = threadTallies[t];
 
-                std::vector<NeutronState2D> localStack;
+                std::vector<NeutronState3D> localStack;
                 localStack.reserve(16);
 
                 for (std::size_t i = startIdx; i < endIdx; ++i)
                 {
                     localStack.clear();
-                    localStack.push_back(NeutronState2D{
+                    localStack.push_back(NeutronState3D{
                         startX,
                         startY,
+                        startZ,
                         1.0,
+                        0.0,
                         0.0,
                         simulationConfig.neutronEnergy});
 
                     while (!localStack.empty())
                     {
-                        NeutronState2D current = localStack.back();
+                        NeutronState3D current = localStack.back();
                         localStack.pop_back();
 
-                        MultiChannelStepResult2D stepResult;
+                        MultiChannelStepResult3D stepResult;
                         stepResult.outcome = StepOutcome::Scattered;
                         stepResult.primary = current;
 
                         while (stepResult.outcome == StepOutcome::Scattered)
                         {
-                            stepResult = stepNeutronMultiChannel2D(
+                            stepResult = stepNeutronMultiChannel3D(
                                 stepResult.primary,
                                 simulationConfig.slabThickness,
                                 simulationConfig.slabWidth,
+                                simulationConfig.slabDepth,
                                 channels,
                                 mf4Channels,
                                 mf6Channels,
@@ -311,7 +402,7 @@ int main()
                                 simulationConfig.useMf6EnergyAngleDistributions,
                                 rng);
 
-                            for (const NeutronState2D &sec : stepResult.spawnedSecondaries)
+                            for (const NeutronState3D &sec : stepResult.spawnedSecondaries)
                             {
                                 if (local.spawnedSecondaries < simulationConfig.maxSecondaryNeutrons)
                                 {
@@ -325,10 +416,12 @@ int main()
                         switch (stepResult.outcome)
                         {
                         case StepOutcome::Absorbed:
-                            depositEnergy2D(local.energyDeposit2D,
+                            depositEnergy3D(local.energyDeposit3D,
+                                            local.energyDeposit2D,
                                             local.energyDeposit1D,
                                             stepResult.primary.x,
                                             stepResult.primary.y,
+                                            stepResult.primary.z,
                                             stepResult.primary.energyMeV,
                                             simulationConfig);
                             ++local.absorbed;
@@ -336,7 +429,7 @@ int main()
                         case StepOutcome::Transmitted:
                             ++local.transmitted;
                             break;
-                        case StepOutcome::Reflected:
+                    case StepOutcome::Reflected:
                             ++local.reflected;
                             break;
                         case StepOutcome::Leaked:
@@ -366,6 +459,10 @@ int main()
         leakedCount += local.leaked;
         spawnedSecondaryCount += local.spawnedSecondaries;
 
+        for (std::size_t idx = 0; idx < bins3D; ++idx)
+        {
+            energyDeposit3D[idx] += local.energyDeposit3D[idx];
+        }
         for (std::size_t idx = 0; idx < bins2D; ++idx)
         {
             energyDeposit2D[idx] += local.energyDeposit2D[idx];
@@ -395,6 +492,11 @@ int main()
                                simulationConfig.numBinsX,
                                simulationConfig.numBinsY,
                                energyDeposit2D))
+    {
+        return 1;
+    }
+
+    if (!writeDepositGrid3DCsv(simulationConfig.outputCsv3D, simulationConfig, energyDeposit3D))
     {
         return 1;
     }

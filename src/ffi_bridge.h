@@ -12,9 +12,11 @@ extern "C"
         size_t num_neutrons;
         double slab_thickness_cm;
         double slab_width_cm;
+        double slab_depth_cm;
         int num_bins;
         int num_bins_x;
         int num_bins_y;
+        int num_bins_z;
         double initial_energy_mev;
         double number_density_cm3;
         double target_mass_a;
@@ -40,7 +42,8 @@ extern "C"
         const FfiSimConfig *config,
         double *out_bin_energies,
         double *out_deposit_2d,
-        FfiSimSummary *out_summary);
+        FfiSimSummary *out_summary,
+        double *out_deposit_3d);
 
 #ifdef __cplusplus
 }
