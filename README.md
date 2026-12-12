@@ -136,6 +136,7 @@ flowchart TD
 - ![MT=6 Mid-Slab Energy Deposition](docs/screenshots/mt6-mid-slab-bump.png)
 - ![Periodic Table Nuclide Selector](docs/screenshots/periodic-table-picker.png)
 - ![2D Spatial Energy Deposition](docs/screenshots/dashboard-2d.png)
+- ![3D View of Spatial Energy Deposition](docs/screenshots/dashboard-3d.png)
 
 ## Next Steps
 
