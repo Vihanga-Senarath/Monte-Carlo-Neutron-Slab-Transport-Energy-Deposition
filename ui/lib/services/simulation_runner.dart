@@ -31,6 +31,7 @@ Future<SimResult> executeSimulationInIsolate(SimConfigInput input) async {
     final engine = NeutronEngineFfi(libraryPath: resolvedLibPath);
     final bins = <double>[];
     final deposit2d = <double>[];
+    final deposit3d = <double>[];
 
     late int absorbed;
     late int transmitted;
@@ -44,9 +45,11 @@ Future<SimResult> executeSimulationInIsolate(SimConfigInput input) async {
       numNeutrons: input.numNeutrons,
       slabThicknessCm: input.slabThicknessCm,
       slabWidthCm: input.slabWidthCm,
+      slabDepthCm: input.slabDepthCm,
       numBins: input.numBins,
       numBinsX: input.numBinsX,
       numBinsY: input.numBinsY,
+      numBinsZ: input.numBinsZ,
       initialEnergyMev: input.initialEnergyMev,
       numberDensityCm3: input.numberDensityCm3,
       targetMassA: input.targetMassA,
@@ -57,6 +60,7 @@ Future<SimResult> executeSimulationInIsolate(SimConfigInput input) async {
       endfFilePath: resolvedEndfPath,
       outBinEnergies: bins,
       outDeposit2d: deposit2d,
+      outDeposit3d: deposit3d,
       onSummaryReady: (summary) {
         absorbed = summary.absorbedCount;
         transmitted = summary.transmittedCount;
@@ -78,10 +82,13 @@ Future<SimResult> executeSimulationInIsolate(SimConfigInput input) async {
       errorCode: status != 0 && errCode == 0 ? status : errCode,
       binEnergiesMev: bins,
       deposit2dMev: deposit2d,
+      deposit3dMev: deposit3d,
       slabThicknessCm: input.slabThicknessCm,
       slabWidthCm: input.slabWidthCm,
+      slabDepthCm: input.slabDepthCm,
       numBinsX: input.numBinsX,
       numBinsY: input.numBinsY,
+      numBinsZ: input.numBinsZ,
     );
   });
 }
