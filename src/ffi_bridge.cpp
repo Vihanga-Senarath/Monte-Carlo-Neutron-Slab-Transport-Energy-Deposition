@@ -27,9 +27,9 @@ namespace
         {
             cfg.slabWidth = ffiCfg.slab_width_cm;
         }
-        if (ffiCfg.slab_width_cm > 0.0)
+        if (ffiCfg.slab_depth_cm > 0.0)
         {
-            cfg.slabDepth = ffiCfg.slab_width_cm;
+            cfg.slabDepth = ffiCfg.slab_depth_cm;
         }
         if (ffiCfg.num_bins_x > 0)
         {
@@ -39,9 +39,9 @@ namespace
         {
             cfg.numBinsY = ffiCfg.num_bins_y;
         }
-        if (ffiCfg.num_bins_y > 0)
+        if (ffiCfg.num_bins_z > 0)
         {
-            cfg.numBinsZ = ffiCfg.num_bins_y;
+            cfg.numBinsZ = ffiCfg.num_bins_z;
         }
         cfg.neutronEnergy = ffiCfg.initial_energy_mev;
         cfg.numberDensityCm3 = ffiCfg.number_density_cm3;
@@ -109,6 +109,7 @@ namespace
     }
 
     void addDeposit3D(
+        double *outDeposit3D,
         std::vector<double> &deposit3D,
         const SimulationConfig &cfg,
         double x,
@@ -139,7 +140,11 @@ namespace
             (static_cast<std::size_t>(iz) * ny + static_cast<std::size_t>(iy)) * nx +
             static_cast<std::size_t>(ix);
 
-        if (idx3D < deposit3D.size())
+        if (outDeposit3D != nullptr)
+        {
+            outDeposit3D[idx3D] += energyMeV;
+        }
+        else if (idx3D < deposit3D.size())
         {
             deposit3D[idx3D] += energyMeV;
         }
@@ -150,7 +155,8 @@ extern "C" int run_slab_simulation(
     const FfiSimConfig *config,
     double *out_bin_energies,
     double *out_deposit_2d,
-    FfiSimSummary *out_summary)
+    FfiSimSummary *out_summary,
+    double *out_deposit_3d)
 {
     if (config == nullptr || out_deposit_2d == nullptr || out_summary == nullptr)
     {
@@ -167,8 +173,9 @@ extern "C" int run_slab_simulation(
     zeroSummary(out_summary, kOk);
 
     if (config->num_bins < 0 || config->num_bins_x <= 0 || config->num_bins_y <= 0 ||
-        config->slab_thickness_cm <= 0.0 || config->slab_width_cm <= 0.0 ||
-        config->initial_energy_mev <= 0.0 || config->number_density_cm3 <= 0.0)
+        config->num_bins_z < 0 || config->slab_thickness_cm <= 0.0 ||
+        config->slab_width_cm <= 0.0 || config->initial_energy_mev <= 0.0 ||
+        config->number_density_cm3 <= 0.0)
     {
         out_summary->error_code = kErrInvalidConfig;
         return kErrInvalidConfig;
@@ -219,7 +226,12 @@ extern "C" int run_slab_simulation(
             static_cast<std::size_t>(cfg.numBinsX) *
             static_cast<std::size_t>(cfg.numBinsY) *
             static_cast<std::size_t>(cfg.numBinsZ);
-        std::vector<double> deposit3D(grid3dSize, 0.0);
+
+        if (out_deposit_3d != nullptr && grid3dSize > 0)
+        {
+            std::fill_n(out_deposit_3d, grid3dSize, 0.0);
+        }
+        std::vector<double> deposit3D((out_deposit_3d == nullptr) ? grid3dSize : 0, 0.0);
 
         const double binWidth1D = (config->num_bins > 0)
                                       ? (cfg.slabThickness / static_cast<double>(config->num_bins))
@@ -284,7 +296,14 @@ extern "C" int run_slab_simulation(
                     }
 
                     addDeposit2D(out_deposit_2d, cfg, state.x, state.y, state.energyMeV);
-                    addDeposit3D(deposit3D, cfg, state.x, state.y, state.z, state.energyMeV);
+                    addDeposit3D(
+                        out_deposit_3d,
+                        deposit3D,
+                        cfg,
+                        state.x,
+                        state.y,
+                        state.z,
+                        state.energyMeV);
 
                     out_summary->total_deposited_energy_mev += state.energyMeV;
                     ++out_summary->absorbed_count;

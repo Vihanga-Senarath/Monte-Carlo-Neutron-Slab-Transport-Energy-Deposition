@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/app_palette.dart';
-
 import '../data/isotope_data.dart';
 import '../data/periodic_table_data.dart';
 import 'particle_selector_field.dart';
@@ -17,9 +16,11 @@ class SimulationConfigPanel extends StatelessWidget {
     required this.neutronsController,
     required this.thicknessController,
     required this.widthController,
+    required this.depthController,
     required this.binsController,
     required this.binsXController,
     required this.binsYController,
+    required this.binsZController,
     required this.energyController,
     required this.densityController,
     required this.massController,
@@ -40,9 +41,11 @@ class SimulationConfigPanel extends StatelessWidget {
   final TextEditingController neutronsController;
   final TextEditingController thicknessController;
   final TextEditingController widthController;
+  final TextEditingController depthController;
   final TextEditingController binsController;
   final TextEditingController binsXController;
   final TextEditingController binsYController;
+  final TextEditingController binsZController;
   final TextEditingController energyController;
   final TextEditingController densityController;
   final TextEditingController massController;
@@ -332,6 +335,16 @@ class SimulationConfigPanel extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
+                TextField(
+                  controller: depthController,
+                  decoration: _brutalInputDecoration(
+                    context,
+                    labelText: 'Depth',
+                    suffixText: 'cm',
+                  ),
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
@@ -351,6 +364,17 @@ class SimulationConfigPanel extends StatelessWidget {
                         decoration: _brutalInputDecoration(
                           context,
                           labelText: 'Bins Y',
+                        ),
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: binsZController,
+                        decoration: _brutalInputDecoration(
+                          context,
+                          labelText: 'Bins Z',
                         ),
                         keyboardType: TextInputType.number,
                       ),

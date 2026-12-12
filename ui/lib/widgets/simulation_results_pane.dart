@@ -3,6 +3,7 @@ import 'package:ui/app_palette.dart';
 import 'package:ui/widgets/depth_profile_2d_view.dart';
 import '../models/sim_result.dart';
 import 'depth_profile_1d_view.dart';
+import 'depth_profile_3d_view.dart';
 import 'results_tally_card.dart';
 
 class SimulationResultsPane extends StatelessWidget {
@@ -136,7 +137,7 @@ class SimulationResultsPane extends StatelessWidget {
     }
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -178,6 +179,7 @@ class SimulationResultsPane extends StatelessWidget {
               tabs: const [
                 Tab(text: '1D DEPTH'),
                 Tab(text: '2D SPATIAL (X, Y)'),
+                Tab(text: '3D VOLUME (X, Y, Z)'),
               ],
             ),
           ),
@@ -187,6 +189,7 @@ class SimulationResultsPane extends StatelessWidget {
               children: [
                 DepthProfile1DView(result: res),
                 DepthProfile2DView(result: res),
+                DepthProfile3DView(result: res),
               ],
             ),
           ),

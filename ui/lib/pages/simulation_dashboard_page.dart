@@ -20,9 +20,11 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   final _neutronsCtrl = TextEditingController(text: '100000');
   final _thicknessCtrl = TextEditingController(text: '10.0');
   final _widthCtrl = TextEditingController(text: '10.0');
+  final _depthCtrl = TextEditingController(text: '10.0');
   final _binsCtrl = TextEditingController(text: '10');
   final _binsXCtrl = TextEditingController(text: '10');
   final _binsYCtrl = TextEditingController(text: '10');
+  final _binsZCtrl = TextEditingController(text: '10');
   final _energyCtrl = TextEditingController(text: '14.0');
   final _densityCtrl = TextEditingController(text: '1e23');
   final _massCtrl = TextEditingController(text: '55.935');
@@ -59,9 +61,11 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
     _neutronsCtrl.dispose();
     _thicknessCtrl.dispose();
     _widthCtrl.dispose();
+    _depthCtrl.dispose();
     _binsCtrl.dispose();
     _binsXCtrl.dispose();
     _binsYCtrl.dispose();
+    _binsZCtrl.dispose();
     _energyCtrl.dispose();
     _densityCtrl.dispose();
     _massCtrl.dispose();
@@ -102,9 +106,11 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
       numNeutrons: int.tryParse(_neutronsCtrl.text) ?? 100000,
       slabThicknessCm: double.tryParse(_thicknessCtrl.text) ?? 10.0,
       slabWidthCm: double.tryParse(_widthCtrl.text) ?? 10.0,
+      slabDepthCm: double.tryParse(_depthCtrl.text) ?? 10.0,
       numBins: int.tryParse(_binsCtrl.text) ?? 10,
       numBinsX: int.tryParse(_binsXCtrl.text) ?? 10,
       numBinsY: int.tryParse(_binsYCtrl.text) ?? 10,
+      numBinsZ: int.tryParse(_binsZCtrl.text) ?? 10,
       initialEnergyMev: double.tryParse(_energyCtrl.text) ?? 14.0,
       numberDensityCm3: double.tryParse(_densityCtrl.text) ?? 1e23,
       targetMassA:
@@ -170,7 +176,7 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
               border: Border.all(color: ink, width: 1.75),
             ),
             child: Text(
-              '1D/2D MONTE CARLO',
+              '1D/2D/3D MONTE CARLO',
               style: TextStyle(
                 color: ink,
                 fontSize: 11,
@@ -263,9 +269,11 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
                       neutronsController: _neutronsCtrl,
                       thicknessController: _thicknessCtrl,
                       widthController: _widthCtrl,
+                      depthController: _depthCtrl,
                       binsController: _binsCtrl,
                       binsXController: _binsXCtrl,
                       binsYController: _binsYCtrl,
+                      binsZController: _binsZCtrl,
                       energyController: _energyCtrl,
                       densityController: _densityCtrl,
                       massController: _massCtrl,
