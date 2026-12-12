@@ -45,6 +45,10 @@ extern "C"
         FfiSimSummary *out_summary,
         double *out_deposit_3d);
 
+    void request_simulation_cancel(void);
+
+    void get_simulation_progress(size_t *out_completed, size_t *out_total);
+
 #ifdef __cplusplus
 }
 #endif

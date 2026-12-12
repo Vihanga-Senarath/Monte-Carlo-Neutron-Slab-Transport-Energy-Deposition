@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <random>
 #include <string>
@@ -18,7 +19,13 @@ namespace
     constexpr int kErrNullPointer = 1;
     constexpr int kErrInvalidConfig = 2;
     constexpr int kErrLoadEndf = 3;
+    constexpr int kErrCancelled = 4;
     constexpr int kErrUnknown = 99;
+
+    std::atomic<bool> g_isRunning{false};
+    std::atomic<bool> g_cancelRequested{false};
+    std::atomic<std::size_t> g_completedNeutrons{0};
+    std::atomic<std::size_t> g_totalNeutrons{0};
 
     struct WorkerTallies
     {
@@ -192,6 +199,23 @@ namespace
     }
 } // namespace
 
+extern "C" void request_simulation_cancel(void)
+{
+    g_cancelRequested.store(true, std::memory_order_relaxed);
+}
+
+extern "C" void get_simulation_progress(size_t *out_completed, size_t *out_total)
+{
+    if (out_completed != nullptr)
+    {
+        *out_completed = g_completedNeutrons.load(std::memory_order_relaxed);
+    }
+    if (out_total != nullptr)
+    {
+        *out_total = g_totalNeutrons.load(std::memory_order_relaxed);
+    }
+}
+
 extern "C" int run_slab_simulation(
     const FfiSimConfig *config,
     double *out_bin_energies,
@@ -221,6 +245,16 @@ extern "C" int run_slab_simulation(
         out_summary->error_code = kErrInvalidConfig;
         return kErrInvalidConfig;
     }
+
+    g_cancelRequested.store(false, std::memory_order_relaxed);
+    g_completedNeutrons.store(0, std::memory_order_relaxed);
+    g_totalNeutrons.store(config->num_neutrons, std::memory_order_relaxed);
+    g_isRunning.store(true, std::memory_order_relaxed);
+
+    struct RunGuard
+    {
+        ~RunGuard() { g_isRunning.store(false, std::memory_order_relaxed); }
+    } runGuard;
 
     try
     {
@@ -305,9 +339,16 @@ extern "C" int run_slab_simulation(
                 WorkerTallies &local = workerTallies[t];
                 std::mt19937_64 rng = makeWorkerRng(t);
                 std::vector<NeutronState3D> queue;
+                std::size_t localBatchDone = 0;
+                constexpr std::size_t kBatchFlush = 256;
 
                 for (std::size_t i = startIdx; i < endIdx; ++i)
                 {
+                    if (g_cancelRequested.load(std::memory_order_relaxed))
+                    {
+                        break;
+                    }
+
                     queue.clear();
                     queue.push_back(NeutronState3D{
                         0.0,
@@ -320,6 +361,12 @@ extern "C" int run_slab_simulation(
 
                     while (!queue.empty())
                     {
+                        if (g_cancelRequested.load(std::memory_order_relaxed))
+                        {
+                            queue.clear();
+                            break;
+                        }
+
                         NeutronState3D state = queue.back();
                         queue.pop_back();
 
@@ -397,6 +444,18 @@ extern "C" int run_slab_simulation(
                             break;
                         }
                     }
+
+                    ++localBatchDone;
+                    if (localBatchDone >= kBatchFlush)
+                    {
+                        g_completedNeutrons.fetch_add(localBatchDone, std::memory_order_relaxed);
+                        localBatchDone = 0;
+                    }
+                }
+
+                if (localBatchDone > 0)
+                {
+                    g_completedNeutrons.fetch_add(localBatchDone, std::memory_order_relaxed);
                 } });
         }
 
@@ -437,6 +496,12 @@ extern "C" int run_slab_simulation(
                     out_deposit_3d[idx] += local.deposit3d[idx];
                 }
             }
+        }
+
+        if (g_cancelRequested.load(std::memory_order_relaxed))
+        {
+            out_summary->error_code = kErrCancelled;
+            return kErrCancelled;
         }
 
         return kOk;
