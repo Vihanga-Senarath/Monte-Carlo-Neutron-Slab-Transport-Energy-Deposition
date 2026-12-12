@@ -136,8 +136,8 @@ flowchart TD
 
 ## Next Steps
 
-- **3D Extension:** Expand from 2D (x, y) to 3D (x, y, z) after 2D validation.
-- **Linear Algebra with Eigen:** Use Eigen where matrix or vector operations fit.
+- **Flutter/Dart FFI & 3D Visualization:** Wire 3D geometry/grid inputs, side-leakage tallies, and 3D slice/grid views through the C ABI bridge (`ffi_bridge.h/cpp`) into the Flutter UI (`ui/`).
+- **Linear Algebra with Eigen:** Use Eigen where matrix, vector, or coordinate-transformation operations fit.
 
 ## Roadmap Phases
 
