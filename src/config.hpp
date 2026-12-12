@@ -8,10 +8,12 @@ struct SimulationConfig
 {
     bool pureAbsorptionMode = false;
     std::size_t numNeutrons = 1000000;
-    double slabThickness = 10.0;    // cm
+    double slabThickness = 10.0;    // cm (depth x-extent: [0, slabThickness])
     double slabWidth = 10.0;        // cm (lateral y-extent: [0, slabWidth])
-    int numBinsX = 10;              // depth bins along x in [0, slabThickness]
-    int numBinsY = 10;              // lateral bins along y in [0, slabWidth]
+    double slabDepth = 10.0;        // cm (depth/height z-extent: [0, slabDepth])
+    int numBinsX = 10;              // bins along x in [0, slabThickness]
+    int numBinsY = 10;              // bins along y in [0, slabWidth]
+    int numBinsZ = 10;              // bins along z in [0, slabDepth]
     double neutronEnergy = 2.5;     // MeV
     double numberDensityCm3 = 1e23; // atoms/cm^3
     double targetMassA = 55.935;    // Fe-56 mass number
@@ -30,6 +32,7 @@ struct SimulationConfig
 
     std::string outputCsv = "energy_deposit_profile.csv";
     std::string outputCsv2D = "energy_deposit_2d.csv";
+    std::string outputCsv3D = "energy_deposit_3d.csv";
 
     double binWidthX() const
     {
@@ -39,5 +42,10 @@ struct SimulationConfig
     double binWidthY() const
     {
         return (numBinsY > 0) ? (slabWidth / numBinsY) : 0.0;
+    }
+
+    double binWidthZ() const
+    {
+        return (numBinsZ > 0) ? (slabDepth / numBinsZ) : 0.0;
     }
 };
