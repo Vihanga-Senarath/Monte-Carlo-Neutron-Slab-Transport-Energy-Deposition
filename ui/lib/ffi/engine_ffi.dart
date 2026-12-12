@@ -13,6 +13,9 @@ final class FfiSimConfig extends Struct {
   @Double()
   external double slabWidthCm;
 
+  @Double()
+  external double slabDepthCm;
+
   @Int32()
   external int numBins;
 
@@ -21,6 +24,9 @@ final class FfiSimConfig extends Struct {
 
   @Int32()
   external int numBinsY;
+
+  @Int32()
+  external int numBinsZ;
 
   @Double()
   external double initialEnergyMev;
@@ -74,6 +80,7 @@ typedef _RunSlabSimulationNative = Int32 Function(
   Pointer<Double> outBinEnergies,
   Pointer<Double> outDeposit2d,
   Pointer<FfiSimSummary> outSummary,
+  Pointer<Double> outDeposit3d,
 );
 
 typedef _RunSlabSimulationDart = int Function(
@@ -81,6 +88,7 @@ typedef _RunSlabSimulationDart = int Function(
   Pointer<Double> outBinEnergies,
   Pointer<Double> outDeposit2d,
   Pointer<FfiSimSummary> outSummary,
+  Pointer<Double> outDeposit3d,
 );
 
 class NeutronEngineFfi {
@@ -114,9 +122,11 @@ class NeutronEngineFfi {
     required int numNeutrons,
     required double slabThicknessCm,
     required double slabWidthCm,
+    required double slabDepthCm,
     required int numBins,
     required int numBinsX,
     required int numBinsY,
+    required int numBinsZ,
     required double initialEnergyMev,
     required double numberDensityCm3,
     required double targetMassA,
@@ -126,15 +136,26 @@ class NeutronEngineFfi {
     required bool useMf6Distributions,
     required String endfFilePath,
     List<double>? outBinEnergies,
-    required List<double> outDeposit2d,
+    List<double>? outDeposit2d,
+    List<double>? outDeposit3d,
     required void Function(FfiSimSummary summary) onSummaryReady,
   }) {
     final safeBins1D = numBins > 0 ? numBins : 0;
-    final grid2dCount = numBinsX * numBinsY;
+    final safeX = numBinsX > 0 ? numBinsX : 0;
+    final safeY = numBinsY > 0 ? numBinsY : 0;
+    final safeZ = numBinsZ > 0 ? numBinsZ : 0;
+
+    final grid2dCount = outDeposit2d != null ? safeX * safeY : 0;
+    final grid3dCount = outDeposit3d != null ? safeX * safeY * safeZ : 0;
 
     final cfgPtr = calloc<FfiSimConfig>();
     final bins1dPtr = safeBins1D > 0 ? calloc<Double>(safeBins1D) : nullptr;
-    final deposit2dPtr = calloc<Double>(grid2dCount);
+    final deposit2dPtr = grid2dCount > 0
+        ? calloc<Double>(grid2dCount)
+        : nullptr;
+    final deposit3dPtr = grid3dCount > 0
+        ? calloc<Double>(grid3dCount)
+        : nullptr;
     final summaryPtr = calloc<FfiSimSummary>();
     final pathPtr = endfFilePath.toNativeUtf8();
 
@@ -143,9 +164,11 @@ class NeutronEngineFfi {
         ..numNeutrons = numNeutrons
         ..slabThicknessCm = slabThicknessCm
         ..slabWidthCm = slabWidthCm
+        ..slabDepthCm = slabDepthCm
         ..numBins = safeBins1D
-        ..numBinsX = numBinsX
-        ..numBinsY = numBinsY
+        ..numBinsX = safeX
+        ..numBinsY = safeY
+        ..numBinsZ = safeZ
         ..initialEnergyMev = initialEnergyMev
         ..numberDensityCm3 = numberDensityCm3
         ..targetMassA = targetMassA
@@ -161,8 +184,17 @@ class NeutronEngineFfi {
       for (int i = 0; i < grid2dCount; i++) {
         deposit2dPtr[i] = 0.0;
       }
+      for (int i = 0; i < grid3dCount; i++) {
+        deposit3dPtr[i] = 0.0;
+      }
 
-      final status = _runSim(cfgPtr, bins1dPtr, deposit2dPtr, summaryPtr);
+      final status = _runSim(
+        cfgPtr,
+        bins1dPtr,
+        deposit2dPtr,
+        summaryPtr,
+        deposit3dPtr,
+      );
 
       if (outBinEnergies != null && safeBins1D > 0) {
         outBinEnergies
@@ -170,19 +202,26 @@ class NeutronEngineFfi {
           ..addAll(List<double>.generate(safeBins1D, (i) => bins1dPtr[i]));
       }
 
-      outDeposit2d
-        ..clear()
-        ..addAll(List<double>.generate(grid2dCount, (i) => deposit2dPtr[i]));
+      if (outDeposit2d != null && grid2dCount > 0) {
+        outDeposit2d
+          ..clear()
+          ..addAll(List<double>.generate(grid2dCount, (i) => deposit2dPtr[i]));
+      }
+
+      if (outDeposit3d != null && grid3dCount > 0) {
+        outDeposit3d
+          ..clear()
+          ..addAll(List<double>.generate(grid3dCount, (i) => deposit3dPtr[i]));
+      }
 
       onSummaryReady(summaryPtr.ref);
       return status;
     } finally {
       calloc.free(pathPtr);
       calloc.free(summaryPtr);
-      calloc.free(deposit2dPtr);
-      if (bins1dPtr != nullptr) {
-        calloc.free(bins1dPtr);
-      }
+      if (deposit3dPtr != nullptr) calloc.free(deposit3dPtr);
+      if (deposit2dPtr != nullptr) calloc.free(deposit2dPtr);
+      if (bins1dPtr != nullptr) calloc.free(bins1dPtr);
       calloc.free(cfgPtr);
     }
   }
