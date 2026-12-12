@@ -11,14 +11,38 @@ class SimulationResultsPane extends StatelessWidget {
     super.key,
     required this.result,
     required this.exceptionMessage,
+    this.isRunning = false,
+    this.isCancelling = false,
+    this.completedNeutrons = 0,
+    this.totalNeutrons = 0,
+    this.elapsed = Duration.zero,
+    this.stageLabel = 'Transporting neutrons...',
+    this.onCancel,
   });
 
   final SimResult? result;
   final String? exceptionMessage;
+  final bool isRunning;
+  final bool isCancelling;
+  final int completedNeutrons;
+  final int totalNeutrons;
+  final Duration elapsed;
+  final String stageLabel;
+  final VoidCallback? onCancel;
 
   static const double _borderWidth = 2.0;
   static const double _shadowOffset = 4.0;
   static const BorderRadius _sharpRadius = BorderRadius.all(Radius.circular(4));
+
+  String _formatDuration(Duration d) {
+    final secs = d.inSeconds;
+    final mins = secs ~/ 60;
+    final remSecs = secs % 60;
+    if (mins > 0) {
+      return '${mins}m ${remSecs.toString().padLeft(2, '0')}s';
+    }
+    return '${secs}s';
+  }
 
   Widget _buildNoticeBox({
     required BuildContext context,
@@ -95,6 +119,143 @@ class SimulationResultsPane extends StatelessWidget {
     );
   }
 
+  Widget _buildRunningCard(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final simColors = Theme.of(context).extension<SimulationColors>()!;
+    final ink = colorScheme.onSurface;
+
+    final safeTotal = totalNeutrons > 0 ? totalNeutrons : 1;
+    final safeCompleted = completedNeutrons.clamp(0, safeTotal);
+    final fraction = totalNeutrons > 0 ? (safeCompleted / safeTotal) : 0.0;
+    final pct = (fraction * 100).toStringAsFixed(1);
+
+    String etaText = 'Calculating...';
+    if (safeCompleted > 0 && elapsed.inMilliseconds > 250) {
+      final remaining = safeTotal - safeCompleted;
+      final msPerNeutron = elapsed.inMilliseconds / safeCompleted;
+      final etaMs = (remaining * msPerNeutron).round();
+      etaText = _formatDuration(Duration(milliseconds: etaMs));
+    }
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 540),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: colorScheme.surface,
+            borderRadius: _sharpRadius,
+            border: Border.all(color: ink, width: _borderWidth),
+            boxShadow: [
+              BoxShadow(
+                color: ink,
+                offset: const Offset(_shadowOffset, _shadowOffset),
+                blurRadius: 0,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: simColors.secondaryChannelSoft,
+                      borderRadius: const BorderRadius.all(Radius.circular(3)),
+                      border: Border.all(color: ink, width: 1.75),
+                    ),
+                    child: Text(
+                      isCancelling ? 'CANCELLING' : 'RUNNING',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      stageLabel.toUpperCase(),
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    '$pct%',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                height: 20,
+                decoration: BoxDecoration(
+                  color: simColors.primaryPathSoft,
+                  borderRadius: const BorderRadius.all(Radius.circular(3)),
+                  border: Border.all(color: ink, width: _borderWidth),
+                ),
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: fraction.clamp(0.0, 1.0),
+                  child: Container(color: simColors.primaryPath),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'NEUTRONS: $safeCompleted / $totalNeutrons',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'ELAPSED: ${_formatDuration(elapsed)}  •  ETA: $etaText',
+                    style: TextStyle(
+                      color: ink.withValues(alpha: 0.85),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  onPressed: (isCancelling || onCancel == null)
+                      ? null
+                      : onCancel,
+                  icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                  label: Text(isCancelling ? 'STOPPING...' : 'CANCEL'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -113,6 +274,10 @@ class SimulationResultsPane extends StatelessWidget {
     }
 
     final res = result;
+    if (isRunning && res == null) {
+      return _buildRunningCard(context);
+    }
+
     if (res == null) {
       return _buildNoticeBox(
         context: context,
@@ -141,6 +306,39 @@ class SimulationResultsPane extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (isRunning) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: simColors.secondaryChannelSoft,
+                borderRadius: _sharpRadius,
+                border: Border.all(color: ink, width: _borderWidth),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${stageLabel.toUpperCase()}  •  $completedNeutrons / $totalNeutrons  •  ${_formatDuration(elapsed)}',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton(
+                    onPressed: (isCancelling || onCancel == null)
+                        ? null
+                        : onCancel,
+                    child: Text(isCancelling ? 'STOPPING...' : 'CANCEL'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           ResultsTallyCard(result: res),
           const SizedBox(height: 14),
           Container(

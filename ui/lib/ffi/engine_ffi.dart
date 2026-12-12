@@ -91,6 +91,28 @@ typedef _RunSlabSimulationDart = int Function(
   Pointer<Double> outDeposit3d,
 );
 
+typedef _RequestSimulationCancelNative = Void Function();
+typedef _RequestSimulationCancelDart = void Function();
+
+typedef _GetSimulationProgressNative = Void Function(
+  Pointer<Size> outCompleted,
+  Pointer<Size> outTotal,
+);
+typedef _GetSimulationProgressDart = void Function(
+  Pointer<Size> outCompleted,
+  Pointer<Size> outTotal,
+);
+
+class SimulationProgressSnapshot {
+  const SimulationProgressSnapshot({
+    required this.completed,
+    required this.total,
+  });
+
+  final int completed;
+  final int total;
+}
+
 class NeutronEngineFfi {
   NeutronEngineFfi({String? libraryPath})
     : this._fromLib(_openLibrary(libraryPath));
@@ -99,11 +121,23 @@ class NeutronEngineFfi {
     : _runSim = _lib
           .lookupFunction<_RunSlabSimulationNative, _RunSlabSimulationDart>(
             'run_slab_simulation',
-          );
+          ),
+      _requestCancel = _lib
+          .lookupFunction<
+            _RequestSimulationCancelNative,
+            _RequestSimulationCancelDart
+          >('request_simulation_cancel'),
+      _getProgress = _lib
+          .lookupFunction<
+            _GetSimulationProgressNative,
+            _GetSimulationProgressDart
+          >('get_simulation_progress');
 
   // ignore: unused_field
   final DynamicLibrary _lib;
   final _RunSlabSimulationDart _runSim;
+  final _RequestSimulationCancelDart _requestCancel;
+  final _GetSimulationProgressDart _getProgress;
 
   static DynamicLibrary _openLibrary(String? customPath) {
     if (customPath != null && customPath.isNotEmpty) {
@@ -115,6 +149,27 @@ class NeutronEngineFfi {
       return DynamicLibrary.open('build/libneutron_sim.dylib');
     } else {
       return DynamicLibrary.open('build/libneutron_sim.so');
+    }
+  }
+
+  void requestCancel() {
+    _requestCancel();
+  }
+
+  SimulationProgressSnapshot readProgress() {
+    final completedPtr = calloc<Size>();
+    final totalPtr = calloc<Size>();
+    try {
+      completedPtr.value = 0;
+      totalPtr.value = 0;
+      _getProgress(completedPtr, totalPtr);
+      return SimulationProgressSnapshot(
+        completed: completedPtr.value,
+        total: totalPtr.value,
+      );
+    } finally {
+      calloc.free(totalPtr);
+      calloc.free(completedPtr);
     }
   }
 

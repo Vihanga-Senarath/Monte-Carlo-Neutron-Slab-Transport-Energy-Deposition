@@ -29,6 +29,8 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   final _densityCtrl = TextEditingController(text: '1e23');
   final _massCtrl = TextEditingController(text: '55.935');
 
+  late final SimulationRunnerController _runner;
+
   PeriodicElementData _selectedElement = PeriodicTableData.elements.firstWhere(
     (el) => el.atomicNumber == 26,
   );
@@ -38,6 +40,11 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   bool _useMf4 = true;
   bool _useMf6 = true;
   bool _isRunning = false;
+  bool _isCancelling = false;
+  int _completedNeutrons = 0;
+  int _totalNeutrons = 0;
+  Duration _elapsed = Duration.zero;
+  String _stageLabel = 'Transporting neutrons...';
   SimResult? _result;
   String? _exceptionMessage;
 
@@ -48,6 +55,7 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
   @override
   void initState() {
     super.initState();
+    _runner = SimulationRunnerController();
     _selectedIsotope = IsotopeCatalogData.defaultForElement(
       atomicNumber: _selectedElement.atomicNumber,
       symbol: _selectedElement.symbol,
@@ -58,6 +66,7 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
 
   @override
   void dispose() {
+    _runner.dispose();
     _neutronsCtrl.dispose();
     _thicknessCtrl.dispose();
     _widthCtrl.dispose();
@@ -100,7 +109,18 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
     });
   }
 
+  void _handleCancelSimulation() {
+    if (!_isRunning || _isCancelling) return;
+    setState(() {
+      _isCancelling = true;
+      _stageLabel = 'Cancelling simulation...';
+    });
+    _runner.requestCancel();
+  }
+
   Future<void> _runSimulation() async {
+    if (_isRunning) return;
+
     final endfPath = _useEndfFile ? _selectedIsotope.buildEndfFilePath() : '';
     final config = SimConfigInput(
       numNeutrons: int.tryParse(_neutronsCtrl.text) ?? 100000,
@@ -122,16 +142,46 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
 
     setState(() {
       _isRunning = true;
+      _isCancelling = false;
+      _completedNeutrons = 0;
+      _totalNeutrons = config.numNeutrons;
+      _elapsed = Duration.zero;
+      _stageLabel = _useEndfFile
+          ? 'Loading ENDF & transporting neutrons...'
+          : 'Transporting neutrons...';
+      _result = null;
       _exceptionMessage = null;
     });
 
     try {
-      final res = await executeSimulationInIsolate(config);
-      setState(() => _result = res);
+      final res = await _runner.run(
+        config,
+        onProgress: (update) {
+          if (!mounted) return;
+          setState(() {
+            _completedNeutrons = update.completedNeutrons;
+            _totalNeutrons = update.totalNeutrons;
+            _elapsed = update.elapsed;
+            if (!_isCancelling) {
+              _stageLabel = update.completedNeutrons == 0
+                  ? 'Loading ENDF & starting workers...'
+                  : 'Transporting neutrons...';
+            }
+          });
+        },
+      );
+      if (!mounted) return;
+      setState(() => _result = res.errorCode == 4 ? null : res);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _exceptionMessage = e.toString());
     } finally {
-      setState(() => _isRunning = false);
+      if (mounted) {
+        setState(() {
+          _isRunning = false;
+          _isCancelling = false;
+        });
+      }
     }
   }
 
@@ -141,6 +191,11 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
     SimulationColors simColors,
   ) {
     final ink = colorScheme.onSurface;
+    final statusText = !_isRunning
+        ? 'READY'
+        : _isCancelling
+        ? 'CANCELLING'
+        : 'RUNNING';
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 6),
@@ -224,7 +279,7 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  _isRunning ? 'RUNNING' : 'READY',
+                  statusText,
                   style: TextStyle(
                     color: ink,
                     fontSize: 11,
@@ -291,6 +346,13 @@ class _SimulationDashboardPageState extends State<SimulationDashboardPage> {
                       child: SimulationResultsPane(
                         result: _result,
                         exceptionMessage: _exceptionMessage,
+                        isRunning: _isRunning,
+                        isCancelling: _isCancelling,
+                        completedNeutrons: _completedNeutrons,
+                        totalNeutrons: _totalNeutrons,
+                        elapsed: _elapsed,
+                        stageLabel: _stageLabel,
+                        onCancel: _handleCancelSimulation,
                       ),
                     ),
                   ],

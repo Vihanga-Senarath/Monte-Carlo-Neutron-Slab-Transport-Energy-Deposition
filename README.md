@@ -1,18 +1,18 @@
 <p align="center">
   <img src="ui/assets/images/logo.png" alt="Neutron Slab Transport Logo" width="110" /><br/><br/>
   <strong><big>Monte Carlo Neutron Slab Transport &amp; Energy Deposition</big></strong><br/>
-  C++17 1D/2D Monte Carlo transport engine with ENDF/B-VIII.1 cross sections, C ABI (dart:ffi), Python plotting, and a Flutter desktop UI.
+  C++17 1D/2D/3D Monte Carlo transport engine with ENDF/B-VIII.1 cross sections, C ABI (dart:ffi), Python plotting, and a Flutter desktop UI.
 </p>
 
 ## Overview
 
-Monte Carlo neutron transport engine modeling free-path flight, MF=3 reaction channels, MF=4/MF=6 angular and energy-angle distributions, (n,2n) secondary queues, and spatial energy deposition across 1D slabs and 2D (x, y) cross sections, with `std::thread` multi-threading across neutron histories.
+Monte Carlo neutron transport engine modeling free-path flight, MF=3 reaction channels, MF=4 and MF=6 angular and energy-angle distributions, (n,2n) secondary queues, and spatial energy deposition across 1D slabs, 2D (x, y) cross sections, and 3D (x, y, z) volumes, with std::thread multi-threading and live progress tracking and cancellation over dart:ffi.
 
 ## Core Capabilities
 
-- **1D & 2D Multi-Threaded Transport:** Samples free paths ($s = -\ln(r)/\Sigma_t$) and selects MF=3 channels ($\Sigma_i = n\sigma_i$, $1\text{ b} = 10^{-24}\text{ cm}^2$) across 1D depth slabs or 2D [0, slabThickness] × [0, slabWidth] geometries, parallelizing neutron histories with `std::thread`, per-thread RNGs, and thread-local tallies.
-- **Distributions & Kinematics:** Samples MF=4 and MF=6 distributions with 2D direction rotation (rotateDirection2D), 1D slab projection, two-body kinematics, and (n,2n) (MT=16) secondary neutron queueing.
-- **Tallies, Export & UI:** Tracks Absorbed, Transmitted, Reflected, Leaked, Spawned Secondaries, and Deposited Energy (MeV), writes 1D/2D CSV outputs, and runs simulations via dart:ffi in a Flutter desktop UI.
+- **1D, 2D & 3D Multi-Threaded Transport:** Samples free paths ($s = -\ln(r)/\Sigma_t$) and selects MF=3 reaction channels ($\Sigma_i = n\sigma_i$, $1\text{ b} = 10^{-24}\text{ cm}^2$) across 1D depth slabs, 2D [0, slabThickness] × [0, slabWidth] geometries, and 3D volumes, parallelizing neutron histories with std::thread, per-thread std::mt19937_64 RNGs, and thread-local tallies.
+- **Distributions & Kinematics:** Samples MF=4 and MF=6 distributions with direction rotation, slab projection, two-body kinematics, and (n,2n) (MT=16) secondary neutron queueing.
+- **Live Progress, Cancellation & Interactive UI:** Tracks Absorbed, Transmitted, Reflected, Leaked, Spawned Secondaries, and Deposited Energy (MeV), exports CSV data, runs simulations in a background isolate via dart:ffi with atomic progress polling, elapsed time, mid-run cancellation.
 
 ## Build & Run
 
@@ -39,13 +39,13 @@ g++ -std=c++17 -O2 -Isrc src/main.cpp src/transport.cpp src/io.cpp -o build/main
 Linux:
 ```bash
 mkdir -p build
-g++ -std=c++17 -O2 -fPIC -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/io.cpp -o build/libneutron_sim.so
+g++ -std=c++17 -O2 -pthread -fPIC -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/io.cpp -o build/libneutron_sim.so
 ```
 
 macOS:
 ```bash
 mkdir -p build
-g++ -std=c++17 -O2 -fPIC -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/io.cpp -o build/libneutron_sim.dylib
+g++ -std=c++17 -O2 -pthread -fPIC -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/io.cpp -o build/libneutron_sim.dylib
 ```
 
 Windows PowerShell:
@@ -82,9 +82,12 @@ flutter run -d windows
 │   └── lib/
 ├── docs/
 │   ├── verification.md
+│   ├── verification_3d.md
 │   ├── distributions_mf4_mf6.md
 │   ├── benchmarks.md
 │   ├── benchmarks_2d.md
+│   ├── benchmarks_3d.md
+│   ├── benchmarks_multithreading.md
 │   └── screenshots/
 ├── endf_files/
 ├── build/
@@ -96,25 +99,25 @@ flutter run -d windows
 ```mermaid
 flowchart LR
     ENDF["ENDF/B-VIII.1 (.endf)"] --> IO["io.hpp / io.cpp<br/>(MF=3, MF=4, MF=6)"]
-    IO --> CORE["transport.hpp / transport.cpp<br/>(1D/2D Monte Carlo Engine)"]
+    IO --> CORE["transport.hpp / transport.cpp<br/>(1D/2D/3D Monte Carlo Engine)"]
     CFG["config.hpp"] --> CORE
-    CORE --> CLI["main.cpp<br/>(std::thread CLI & 1D/2D CSV)"]
-    CORE --> FFI["ffi_bridge.h / ffi_bridge.cpp"]
+    CORE --> CLI["main.cpp<br/>(std::thread CLI & CSV)"]
+    CORE --> FFI["ffi_bridge.h / ffi_bridge.cpp<br/>(std::thread + Atomic Progress/Cancel)"]
     CLI --> VIZ["viz/plot_deposit.py"]
-    FFI --> UI["Flutter UI (Isolate + dart:ffi)"]
+    FFI --> UI["Flutter UI (Isolate + Timer Poll + dart:ffi)"]
 ```
 
 ```mermaid
 flowchart TD
-    START["Incident Neutron (E0, x = 0, y = Ly/2)"] --> PATH["Sample s = -ln(r) / Σt & Advance (x, y)"]
-    PATH --> BOUND{"Exits [0, Lx] × [0, Ly]?"}
+    START["Incident Neutron (E0, x = 0, y = Ly/2)"] --> PATH["Sample Free Path s = -ln(r) / Σt & Advance"]
+    PATH --> BOUND{"Exits Geometry Bounds?"}
     BOUND -- "x < 0" --> REFL["Reflected"]
     BOUND -- "x > Lx" --> TRANS["Transmitted"]
-    BOUND -- "y < 0 or y > Ly" --> LEAK["Leaked"]
+    BOUND -- "Outside Lateral / Z Bounds" --> LEAK["Leaked"]
     BOUND -- "Inside" --> COLL["Select MF=3 Channel"]
     COLL -- "Capture / Absorption" --> ABS["Absorbed + Deposit Energy"]
     COLL -- "(n,2n) MT=16" --> N2N["Queue Secondary + Scatter"]
-    COLL -- "Elastic / Inelastic" --> SCAT["Sample MF=4 / MF=6 & Rotate (ux, uy)"]
+    COLL -- "Elastic / Inelastic" --> SCAT["Sample MF=4 / MF=6 & Rotate Direction"]
     SCAT --> PATH
 ```
 
@@ -122,7 +125,7 @@ flowchart TD
 
 - [Verification & Physics Validation](docs/verification.md) - Conservation checks, pure-absorption tests, and 1D baseline references.
 - [MF=4 & MF=6 Distributions](docs/distributions_mf4_mf6.md) - Toggle study at 2.5 MeV and 14.0 MeV with (n,2n) secondary analysis.
-- [Runtime & Scaling Benchmarks](docs/benchmarks.md) - Compiler flags (-O0, -O2, -O3), particle scaling, and thickness sweeps.
+- [Runtime & Scaling Benchmarks](docs/benchmarks.md) - Compiler flags (-O0, -O2, -O3), particle scaling, and thickness/density sweeps.
 - [2D Slab Transport Benchmarks](docs/benchmarks_2d.md) - Lateral width sweeps (2.0 cm to 50.0 cm) at 2.5 MeV and 14.0 MeV with side-leakage and runtime scaling.
 - [3D Transport & Parameter Sweeps](docs/benchmarks_3d.md) - 3D lateral-size sweeps, 1–16 thread scaling, thickness/asymmetric/MF sweeps, and 3D grid resolution benchmarks.
 - [Multi-Threading Benchmarks](docs/benchmarks_multithreading.md) - std::thread scaling across 1–16 threads, slab thicknesses (2.0 cm to 20.0 cm), and particle counts (100k to 1M).
@@ -133,11 +136,12 @@ flowchart TD
 - ![MT=6 Mid-Slab Energy Deposition](docs/screenshots/mt6-mid-slab-bump.png)
 - ![Periodic Table Nuclide Selector](docs/screenshots/periodic-table-picker.png)
 - ![2D Spatial Energy Deposition](docs/screenshots/dashboard-2d.png)
+- ![3D View of Spatial Energy Deposition](docs/screenshots/dashboard-3d.png)
 
 ## Next Steps
 
-- **Flutter/Dart FFI & 3D Visualization:** Wire 3D geometry/grid inputs, side-leakage tallies, and 3D slice/grid views through the C ABI bridge (`ffi_bridge.h/cpp`) into the Flutter UI (`ui/`).
 - **Linear Algebra with Eigen:** Use Eigen where matrix, vector, or coordinate-transformation operations fit.
+- **Additional Export & Analysis Views:** Expand CSV/data export options and 3D cross-sectional inspection tools in the Flutter UI.
 
 ## Roadmap Phases
 
