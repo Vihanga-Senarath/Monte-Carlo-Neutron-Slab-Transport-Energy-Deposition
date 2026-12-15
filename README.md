@@ -1,9 +1,3 @@
-<p align="center">
-  <img src="ui/assets/images/logo.png" alt="Neutron Slab Transport Logo" width="110" /><br/><br/>
-  <strong><big>Monte Carlo Neutron Slab Transport &amp; Energy Deposition</big></strong><br/>
-  C++17 1D/2D/3D Monte Carlo transport engine with ENDF/B-VIII.1 cross sections, C ABI (dart:ffi), Python plotting, and a Flutter desktop UI.
-</p>
-
 ## Overview
 
 Monte Carlo neutron transport engine modeling free-path flight, MF=3 reaction channels, MF=4 and MF=6 angular and energy-angle distributions, (n,2n) secondary queues, and spatial energy deposition across 1D slabs, 2D (x, y) cross sections, and 3D (x, y, z) volumes, with std::thread multi-threading and live progress tracking and cancellation over dart:ffi.
@@ -21,6 +15,7 @@ Place .endf files in endf_files/ and set parameters in src/config.hpp or the Flu
 ### CLI Executable
 
 Linux / macOS:
+
 ```bash
 mkdir -p build
 g++ -std=c++17 -O2 -pthread -Isrc src/main.cpp src/transport.cpp src/io.cpp -o build/main
@@ -28,6 +23,7 @@ g++ -std=c++17 -O2 -pthread -Isrc src/main.cpp src/transport.cpp src/io.cpp -o b
 ```
 
 Windows PowerShell:
+
 ```powershell
 mkdir build -Force
 g++ -std=c++17 -O2 -Isrc src/main.cpp src/transport.cpp src/io.cpp -o build/main.exe
@@ -37,18 +33,21 @@ g++ -std=c++17 -O2 -Isrc src/main.cpp src/transport.cpp src/io.cpp -o build/main
 ### Shared Library (dart:ffi)
 
 Linux:
+
 ```bash
 mkdir -p build
 g++ -std=c++17 -O2 -pthread -fPIC -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/io.cpp -o build/libneutron_sim.so
 ```
 
 macOS:
+
 ```bash
 mkdir -p build
 g++ -std=c++17 -O2 -pthread -fPIC -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/io.cpp -o build/libneutron_sim.dylib
 ```
 
 Windows PowerShell:
+
 ```powershell
 mkdir build -Force
 g++ -std=c++17 -O2 -shared -Isrc src/ffi_bridge.cpp src/transport.cpp src/io.cpp -o build/neutron_sim.dll
@@ -83,12 +82,12 @@ flutter run -d windows
 ├── docs/
 │   ├── verification.md
 │   ├── verification_3d.md
-│   ├── distributions_mf4_mf6.md
-│   ├── benchmarks.md
-│   ├── benchmarks_2d.md
-│   ├── benchmarks_3d.md
-│   ├── benchmarks_multithreading.md
-│   └── screenshots/
+   ├── distributions_mf4_mf6.md
+   ├── benchmarks.md
+   ├── benchmarks_2d.md
+   ├── benchmarks_3d.md
+   ├── benchmarks_multithreading.md
+   └── screenshots/
 ├── endf_files/
 ├── build/
 └── README.md
@@ -132,51 +131,32 @@ flowchart TD
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/dashboard-3d.png" alt="3D View of Spatial Energy Deposition" width="100%" /><br/>
-      <sub><b>3D View of Spatial Energy Deposition</b></sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/export-results.png" alt="Export Simulation Results" width="100%" /><br/>
-      <sub><b>Export Simulation Results</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/mt4-exponential-deposit.png" alt="MT=4 Exponential Depth Deposition" width="100%" /><br/>
-      <sub><b>MT=4 Exponential Depth Deposition</b></sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/mt6-mid-slab-bump.png" alt="MT=6 Mid-Slab Energy Deposition" width="100%" /><br/>
-      <sub><b>MT=6 Mid-Slab Energy Deposition</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/periodic-table-picker.png" alt="Periodic Table Nuclide Selector" width="100%" /><br/>
-      <sub><b>Periodic Table Nuclide Selector</b></sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/dashboard-2d.png" alt="2D Spatial Energy Deposition" width="100%" /><br/>
-      <sub><b>2D Spatial Energy Deposition</b></sub>
-    </td>
-  </tr>
-</table>
-
 ## Next Steps
 
-1. **Step 1.1 - Cross Sections ($\sigma$), Reaction Rates & Mean Free Path (Krane Ch. 11):** Derive reaction rate $R = n\phi\sigma$ and mean free path $\lambda = 1/\Sigma_t$, then run a small script or CLI comparison checking analytical attenuation against ENDF `MF=3` values across energies.
-2. **Step 1.2 - Reaction Q-Values, Thresholds & Channel Competition (Krane Ch. 11):** Study exothermic vs. endothermic ($Q < 0$) reactions and threshold energies, then compare elastic (`MT=2`), capture (`MT=102`), inelastic, and `(n,2n)` (`MT=16`) behavior on light vs. heavy isotopes in `endf_files/`.
-3. **Step 1.3 - Coulomb Barrier Tunneling & Fusion Reactivity (Krane Ch. 14):** Work through Coulomb barrier penetration and Gamow-peak / Maxwell-averaged reactivity $\langle \sigma v \rangle(T)$, then prototype a small calculation script comparing D-T vs. D-D reactivity curves over temperature $T$.
-4. **Step 1.4 - Lawson Criterion ($n\tau T$) & Power Balance (Krane Ch. 14):** Set up plasma/reactor power balance (fusion heating vs. transport/radiation losses) and build a small Lawson / triple-product calculator to inspect ignition vs. breakeven operating points.
-5. **Step 1.5 - Neutron Detection & Diagnostics Mechanics (Krane Ch. 7):** Study indirect neutron detection (moderation, capture/conversion reactions such as $^3\text{He}$, $^{10}\text{B}$, or $^6\text{Li}$, and pulse/energy signals) and map how detector response relates to flux and energy-deposition tallies.
+### Phase 2 - Computational Engine (Langanke: Learn, Prototype & Improve)
 
-## Roadmap Phases
+1. **Step 2.1 - Two-Particle Collision Kinematics & Scattering Frames (Learn & Verify):** Review center-of-mass (CM) vs. lab-frame scattering kinematics ($E'$, $\mu_{\text{lab}}$, and $\Delta E_{\max}$) for elastic ($Q=0$) and inelastic/excitation ($Q<0$) collisions; run a small test comparing analytical CM-to-lab outputs against `src/transport.cpp` across light ($A=1, 12$) vs. heavy ($A=56, 254$) targets.
+2. **Step 2.2 - Refine Collision Kinematics & Tallies in C++ (Improve Engine):** Audit and tighten scattering angle/energy updates, recoil/secondary handling, and spatial energy-deposition accounting in `src/transport.hpp`, `src/transport.cpp`, and `src/main.cpp` while keeping `src/ffi_bridge.cpp` and `ui/` compatible.
+3. **Step 2.3 - Statistical & Compound-Nucleus Reaction Rates (Prototype):** Prototype a small script or helper computing channel reaction rates $R_i = n_1 n_2 \langle \sigma_i v \rangle$ or statistical exit-channel branching across competing reactions/temperatures, and compare channel weighting behavior against ENDF `MF=3` competition.
+4. **Step 2.4 - Vlasov–Uehling–Uhlenbeck (VUU) Mean-Field Prototype (Prototype):** Build a standalone 1D/2D test-particle prototype tracking phase-space motion under a smooth mean-field potential/force and test-particle collision/blocking rules, checking against analytical oscillation or drift expectations before touching the core slab solver.
+5. **Step 2.5 - Phase 2 Regression, Benchmarks & UI/CSV Check (Improve & Validate):** Run conservation checks, CSV/plotting checks (`viz/plot_deposit.py`), and multi-thread benchmark comparisons after Phase 2 improvements to ensure no regressions in 1D/2D/3D transport or FFI/UI workflows.
 
-- **Phase 1 - Physics Intuition:** Cross sections ($\sigma$), Lawson criterion, and neutron detection (Krane).
-- **Phase 2 - Computational Engine:** Two-particle collisions, reaction rates, and Vlasov-Uehling-Uhlenbeck models (Langanke).
-- **Phase 3 - Numerical Brain:** ODE integration, Monte Carlo RNG, and finite-difference PDEs (Numerical Recipes).
-- **Phase 4 - Modern Frontier:** PINNs for Grad-Shafranov equilibrium and disruption prediction.
-- **Capstone Research:** Expand the Neutron Deposit Study across target nuclides, energies, and geometries.
+### Phase 3 - Numerical Brain (Numerical Recipes: Learn, Prototype & Improve)
+
+1. **Step 3.1 - ODE Integration Methods (Learn & Prototype):** Study explicit Runge–Kutta (RK4/RK45) and Bulirsch–Stoer/adaptive step control for trajectory or rate equations; prototype a small solver in Python/C++ and verify convergence order against analytical solutions.
+2. **Step 3.2 - RNG Quality & Statistical Convergence in C++ (Prototype & Improve Engine):** Inspect pseudo-random number quality, seeding, and variance scaling ($1/\sqrt{N}$) for Monte Carlo histories; test/improve per-thread RNG initialization and variance/error tracking in `src/transport.cpp` and `src/main.cpp`.
+3. **Step 3.3 - Finite-Difference PDEs & MHD Basics (Prototype):** Prototype 1D/2D finite-difference schemes (advection/diffusion and simplified magnetohydrodynamic / flux-evolution toy models), checking stability conditions (CFL) and grid refinement behavior.
+4. **Step 3.4 - Numerical Diagnostics & CSV/UI Inspection (Improve Tooling):** Add clean diagnostic metrics or plotting/comparison helpers in `viz/` and verify `src/ffi_bridge.cpp` / `ui/` stays responsive and accurate with updated numerical routines.
+
+### Phase 4 - Modern Frontier (PINNs & Disruption Prediction: Learn, Prototype & Improve)
+
+1. **Step 4.1 - Physics-Informed Neural Networks (PINNs) for Grad–Shafranov Equilibrium (Learn & Prototype):** Understand the Grad–Shafranov equilibrium equation and residual loss formulations; build a lightweight Python prototype fitting a simple equilibrium profile and checking PDE residual error.
+2. **Step 4.2 - Plasma Disruption Prediction Concepts (Learn & Prototype):** Review key disruption precursors, operational regimes, and classification/time-series modeling ideas from fusion literature; prototype a small baseline experiment or feature/evaluation script on synthetic/benchmark traces.
+3. **Step 4.3 - Experiment Tracking & Visualization Integration (Improve Workflow):** Organize reproducible scripts/configs and summary visualizations in `viz/` or `docs/` so Phase 4 experiments are easy to rerun and inspect alongside your simulation notes.
+
+### Capstone Research - Neutron Deposit Study (Learn, Design & Improve)
+
+1. **Step C.1 - Sweep Matrix Design (Design):** Define a structured sweep across target nuclides in `endf_files/` (light, structural, and heavy isotopes), incident energies, slab/volume dimensions, and 1D/2D/3D grid settings.
+2. **Step C.2 - Batch Execution & Data Collection (Improve & Run):** Run systematic simulations via CLI/scripts, verify conservation and `MT=16` secondary accounting on every run, and archive summary/profile outputs cleanly.
+3. **Step C.3 - Comparative Analysis & Plots (Analyze & Visualize):** Compare spatial energy deposition profiles, peak deposition depths, leakage/transmission/absorption fractions, and runtime scaling across regimes using `viz/plot_deposit.py` and analysis scripts.
+4. **Step C.4 - Final Documentation & Summary (Document):** Consolidate key findings, limitations, and plots into `docs/` and update `README.md` with final capstone takeaways.
