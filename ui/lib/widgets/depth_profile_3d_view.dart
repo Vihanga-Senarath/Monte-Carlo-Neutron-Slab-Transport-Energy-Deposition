@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ui/app_palette.dart';
 import '../models/sim_result.dart';
 
+enum _SliceAxis { all, x, y, z }
+
 class DepthProfile3DView extends StatefulWidget {
   const DepthProfile3DView({super.key, required this.result});
 
@@ -22,7 +24,8 @@ class _DepthProfile3DViewState extends State<DepthProfile3DView> {
   double _pitch = 0.45;
   double _zoom = 1.0;
   double _minNormalizedFilter = 0.02;
-  int? _selectedZSlice; // null => show all Z slices
+  _SliceAxis _sliceAxis = _SliceAxis.all;
+  int _sliceIndex = 0;
   _VoxelHit? _hoveredOrSelectedVoxel;
 
   List<_VoxelHit> _lastRenderedVoxels = const <_VoxelHit>[];
@@ -34,12 +37,44 @@ class _DepthProfile3DViewState extends State<DepthProfile3DView> {
     );
   }
 
+  int _binCountForAxis(_SliceAxis axis) {
+    final res = widget.result;
+    return switch (axis) {
+      _SliceAxis.all => 1,
+      _SliceAxis.x => math.max(1, res.numBinsX),
+      _SliceAxis.y => math.max(1, res.numBinsY),
+      _SliceAxis.z => math.max(1, res.numBinsZ),
+    };
+  }
+
+  double _sliceCenterCm(_SliceAxis axis, int index) {
+    final res = widget.result;
+    final count = _binCountForAxis(axis);
+    final clamped = index.clamp(0, count - 1);
+    return switch (axis) {
+      _SliceAxis.all => 0.0,
+      _SliceAxis.x => ((clamped + 0.5) / count) * res.slabThicknessCm,
+      _SliceAxis.y => ((clamped + 0.5) / count) * res.slabWidthCm,
+      _SliceAxis.z => ((clamped + 0.5) / count) * res.slabDepthCm,
+    };
+  }
+
+  void _selectAxis(_SliceAxis axis) {
+    setState(() {
+      _sliceAxis = axis;
+      final maxIdx = math.max(0, _binCountForAxis(axis) - 1);
+      _sliceIndex = _sliceIndex.clamp(0, maxIdx);
+      _hoveredOrSelectedVoxel = null;
+    });
+  }
+
   void _resetCamera() {
     setState(() {
       _yaw = -0.65;
       _pitch = 0.45;
       _zoom = 1.0;
-      _selectedZSlice = null;
+      _sliceAxis = _SliceAxis.all;
+      _sliceIndex = 0;
       _minNormalizedFilter = 0.02;
       _hoveredOrSelectedVoxel = null;
     });
@@ -74,6 +109,35 @@ class _DepthProfile3DViewState extends State<DepthProfile3DView> {
     }
   }
 
+  Widget _buildAxisButton({
+    required String label,
+    required _SliceAxis axis,
+    required Color ink,
+    required Color activeColor,
+    required Color surfaceColor,
+  }) {
+    final selected = _sliceAxis == axis;
+    return InkWell(
+      onTap: () => _selectAxis(axis),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? activeColor : surfaceColor,
+          borderRadius: const BorderRadius.all(Radius.circular(3)),
+          border: Border.all(color: ink, width: 1.5),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: ink,
+            fontSize: 11,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final res = widget.result;
@@ -106,8 +170,9 @@ class _DepthProfile3DViewState extends State<DepthProfile3DView> {
     }
 
     final maxEnergy = _maxDeposit();
-    final maxZIndex = math.max(0, res.numBinsZ - 1);
-    final activeZ = (_selectedZSlice ?? 0).clamp(0, maxZIndex);
+    final axisBins = _binCountForAxis(_sliceAxis);
+    final maxSliceIndex = math.max(0, axisBins - 1);
+    final activeSlice = _sliceIndex.clamp(0, maxSliceIndex);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,7 +200,7 @@ class _DepthProfile3DViewState extends State<DepthProfile3DView> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Z-SLICE:',
+                    'SLICE:',
                     style: TextStyle(
                       color: ink,
                       fontSize: 11,
@@ -143,25 +208,64 @@ class _DepthProfile3DViewState extends State<DepthProfile3DView> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('ALL'),
-                    selected: _selectedZSlice == null,
-                    onSelected: (_) => setState(() => _selectedZSlice = null),
+                  _buildAxisButton(
+                    label: 'ALL',
+                    axis: _SliceAxis.all,
+                    ink: ink,
+                    activeColor: simColors.primaryPath,
+                    surfaceColor: colorScheme.surfaceContainerLowest,
                   ),
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 130,
-                    child: Slider(
-                      value: activeZ.toDouble(),
-                      min: 0,
-                      max: math.max(1, maxZIndex).toDouble(),
-                      divisions: math.max(1, maxZIndex),
-                      label: 'z = $activeZ',
-                      onChanged: maxZIndex == 0
-                          ? null
-                          : (v) => setState(() => _selectedZSlice = v.round()),
+                  const SizedBox(width: 4),
+                  _buildAxisButton(
+                    label: 'X',
+                    axis: _SliceAxis.x,
+                    ink: ink,
+                    activeColor: simColors.primaryPath,
+                    surfaceColor: colorScheme.surfaceContainerLowest,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildAxisButton(
+                    label: 'Y',
+                    axis: _SliceAxis.y,
+                    ink: ink,
+                    activeColor: simColors.primaryPath,
+                    surfaceColor: colorScheme.surfaceContainerLowest,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildAxisButton(
+                    label: 'Z',
+                    axis: _SliceAxis.z,
+                    ink: ink,
+                    activeColor: simColors.primaryPath,
+                    surfaceColor: colorScheme.surfaceContainerLowest,
+                  ),
+                  if (_sliceAxis != _SliceAxis.all) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_sliceAxis.name.toUpperCase()}=$activeSlice (${_sliceCenterCm(_sliceAxis, activeSlice).toStringAsFixed(2)} cm)',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  ),
+                    SizedBox(
+                      width: 120,
+                      child: Slider(
+                        value: activeSlice.toDouble(),
+                        min: 0,
+                        max: math.max(1, maxSliceIndex).toDouble(),
+                        divisions: math.max(1, maxSliceIndex),
+                        label: '${_sliceAxis.name}=$activeSlice',
+                        onChanged: maxSliceIndex == 0
+                            ? null
+                            : (v) => setState(() {
+                                _sliceIndex = v.round();
+                                _hoveredOrSelectedVoxel = null;
+                              }),
+                      ),
+                    ),
+                  ],
                 ],
               ),
               Row(
@@ -277,7 +381,8 @@ class _DepthProfile3DViewState extends State<DepthProfile3DView> {
                             pitch: _pitch,
                             zoom: _zoom,
                             threshold: _minNormalizedFilter,
-                            selectedZSlice: _selectedZSlice,
+                            sliceAxis: _sliceAxis,
+                            sliceIndex: activeSlice,
                             selectedVoxelKey: _hoveredOrSelectedVoxel?.key,
                             primaryColor: simColors.primaryPath,
                             secondaryColor: simColors.secondaryChannel,
@@ -346,7 +451,8 @@ class _Volume3dPainter extends CustomPainter {
     required this.pitch,
     required this.zoom,
     required this.threshold,
-    required this.selectedZSlice,
+    required this.sliceAxis,
+    required this.sliceIndex,
     required this.selectedVoxelKey,
     required this.primaryColor,
     required this.secondaryColor,
@@ -360,7 +466,8 @@ class _Volume3dPainter extends CustomPainter {
   final double pitch;
   final double zoom;
   final double threshold;
-  final int? selectedZSlice;
+  final _SliceAxis sliceAxis;
+  final int sliceIndex;
   final String? selectedVoxelKey;
   final Color primaryColor;
   final Color secondaryColor;
@@ -408,6 +515,62 @@ class _Volume3dPainter extends CustomPainter {
   ) {
     final r = _rotate(nx, ny, nz, scales);
     return Offset(center.dx + r.$1 * baseScale, center.dy + r.$2 * baseScale);
+  }
+
+  void _drawSlicePlane(
+    Canvas canvas,
+    Offset center,
+    double baseScale,
+    (double sx, double sy, double sz) scales,
+  ) {
+    if (sliceAxis == _SliceAxis.all) return;
+
+    final quad = switch (sliceAxis) {
+      _SliceAxis.all => const <Offset>[],
+      _SliceAxis.x => () {
+        final t = (sliceIndex + 0.5) / math.max(1, result.numBinsX);
+        return [
+          _project(t, 0.0, 0.0, center, baseScale, scales),
+          _project(t, 1.0, 0.0, center, baseScale, scales),
+          _project(t, 1.0, 1.0, center, baseScale, scales),
+          _project(t, 0.0, 1.0, center, baseScale, scales),
+        ];
+      }(),
+      _SliceAxis.y => () {
+        final t = (sliceIndex + 0.5) / math.max(1, result.numBinsY);
+        return [
+          _project(0.0, t, 0.0, center, baseScale, scales),
+          _project(1.0, t, 0.0, center, baseScale, scales),
+          _project(1.0, t, 1.0, center, baseScale, scales),
+          _project(0.0, t, 1.0, center, baseScale, scales),
+        ];
+      }(),
+      _SliceAxis.z => () {
+        final t = (sliceIndex + 0.5) / math.max(1, result.numBinsZ);
+        return [
+          _project(0.0, 0.0, t, center, baseScale, scales),
+          _project(1.0, 0.0, t, center, baseScale, scales),
+          _project(1.0, 1.0, t, center, baseScale, scales),
+          _project(0.0, 1.0, t, center, baseScale, scales),
+        ];
+      }(),
+    };
+
+    if (quad.length != 4) return;
+    final path = Path()..addPolygon(quad, true);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = primaryColor.withValues(alpha: 0.12)
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = primaryColor.withValues(alpha: 0.8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
   }
 
   void _drawArrowLine(
@@ -579,6 +742,7 @@ class _Volume3dPainter extends CustomPainter {
       canvas.drawLine(corners[e[0]], corners[e[1]], boxPaint);
     }
 
+    _drawSlicePlane(canvas, center, baseScale, scales);
     _drawBombardmentArrow(canvas, center, baseScale, scales);
 
     if (maxEnergy <= 0.0) {
@@ -586,8 +750,12 @@ class _Volume3dPainter extends CustomPainter {
       return;
     }
 
-    final zStart = selectedZSlice ?? 0;
-    final zEnd = selectedZSlice != null ? selectedZSlice! + 1 : result.numBinsZ;
+    final xStart = sliceAxis == _SliceAxis.x ? sliceIndex : 0;
+    final xEnd = sliceAxis == _SliceAxis.x ? sliceIndex + 1 : result.numBinsX;
+    final yStart = sliceAxis == _SliceAxis.y ? sliceIndex : 0;
+    final yEnd = sliceAxis == _SliceAxis.y ? sliceIndex + 1 : result.numBinsY;
+    final zStart = sliceAxis == _SliceAxis.z ? sliceIndex : 0;
+    final zEnd = sliceAxis == _SliceAxis.z ? sliceIndex + 1 : result.numBinsZ;
 
     final dxCm = result.binWidthXCm;
     final dyCm = result.binWidthYCm;
@@ -607,9 +775,9 @@ class _Volume3dPainter extends CustomPainter {
     final hits = <_VoxelHit>[];
     for (int iz = zStart; iz < zEnd; iz++) {
       final nz = (iz + 0.5) / result.numBinsZ;
-      for (int iy = 0; iy < result.numBinsY; iy++) {
+      for (int iy = yStart; iy < yEnd; iy++) {
         final ny = (iy + 0.5) / result.numBinsY;
-        for (int ix = 0; ix < result.numBinsX; ix++) {
+        for (int ix = xStart; ix < xEnd; ix++) {
           final e = result.deposit3dAt(ix, iy, iz);
           final norm = e / maxEnergy;
           if (e <= 0.0 || norm < threshold) continue;
@@ -687,7 +855,8 @@ class _Volume3dPainter extends CustomPainter {
         oldDelegate.pitch != pitch ||
         oldDelegate.zoom != zoom ||
         oldDelegate.threshold != threshold ||
-        oldDelegate.selectedZSlice != selectedZSlice ||
+        oldDelegate.sliceAxis != sliceAxis ||
+        oldDelegate.sliceIndex != sliceIndex ||
         oldDelegate.selectedVoxelKey != selectedVoxelKey;
   }
 }
