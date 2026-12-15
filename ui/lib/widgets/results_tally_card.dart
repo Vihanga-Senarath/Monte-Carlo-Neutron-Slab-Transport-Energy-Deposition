@@ -4,9 +4,14 @@ import 'package:ui/app_palette.dart';
 import '../models/sim_result.dart';
 
 class ResultsTallyCard extends StatelessWidget {
-  const ResultsTallyCard({super.key, required this.result});
+  const ResultsTallyCard({
+    super.key,
+    required this.result,
+    this.onExportPressed,
+  });
 
   final SimResult result;
+  final VoidCallback? onExportPressed;
 
   static const double _borderWidth = 2.0;
   static const double _shadowOffset = 4.0;
@@ -42,14 +47,53 @@ class ResultsTallyCard extends StatelessWidget {
                 bottom: BorderSide(color: ink, width: _borderWidth),
               ),
             ),
-            child: Text(
-              'OUTCOME TALLIES & ENERGY DEPOSIT',
-              style: TextStyle(
-                color: ink,
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.8,
-              ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'OUTCOME TALLIES & ENERGY DEPOSIT',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ),
+                if (onExportPressed != null)
+                  InkWell(
+                    onTap: onExportPressed,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surface,
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(3),
+                        ),
+                        border: Border.all(color: ink, width: 1.5),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.download, size: 14, color: ink),
+                          const SizedBox(width: 5),
+                          Text(
+                            'EXPORT CSV',
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           Padding(

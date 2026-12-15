@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/app_palette.dart';
 import 'package:ui/widgets/depth_profile_2d_view.dart';
+
 import '../models/sim_result.dart';
+import '../services/sim_csv_exporter.dart';
 import 'depth_profile_1d_view.dart';
 import 'depth_profile_3d_view.dart';
 import 'results_tally_card.dart';
@@ -42,6 +44,237 @@ class SimulationResultsPane extends StatelessWidget {
       return '${mins}m ${remSecs.toString().padLeft(2, '0')}s';
     }
     return '${secs}s';
+  }
+
+  Widget _buildExportOptionTile({
+    required BuildContext context,
+    required String title,
+    required String subtitle,
+    required Color fill,
+    required VoidCallback onTap,
+  }) {
+    final ink = Theme.of(context).colorScheme.onSurface;
+
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: const BorderRadius.all(Radius.circular(3)),
+          border: Border.all(color: ink, width: 1.75),
+          boxShadow: [
+            BoxShadow(
+              color: ink,
+              offset: const Offset(2.5, 2.5),
+              blurRadius: 0,
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title.toUpperCase(),
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: ink.withValues(alpha: 0.8),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.download, size: 16, color: ink),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showExportDialog(BuildContext context, SimResult res) async {
+    final colorScheme = Theme.of(context).colorScheme;
+    final simColors = Theme.of(context).extension<SimulationColors>()!;
+    final ink = colorScheme.onSurface;
+
+    final chosen = await showDialog<SimExportDataset>(
+      context: context,
+      barrierColor: ink.withValues(alpha: 0.35),
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Container(
+              decoration: BoxDecoration(
+                color: colorScheme.surface,
+                borderRadius: _sharpRadius,
+                border: Border.all(color: ink, width: _borderWidth),
+                boxShadow: [
+                  BoxShadow(
+                    color: ink,
+                    offset: const Offset(_shadowOffset, _shadowOffset),
+                    blurRadius: 0,
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: simColors.primaryPathSoft,
+                      border: Border(
+                        bottom: BorderSide(color: ink, width: _borderWidth),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: simColors.primaryPath,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(2),
+                            ),
+                            border: Border.all(color: ink, width: 1.5),
+                          ),
+                          child: Text(
+                            'CSV EXPORT',
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'SELECT DATASET TO SAVE',
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => Navigator.pop(dialogContext),
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surface,
+                              borderRadius: const BorderRadius.all(
+                                Radius.circular(2),
+                              ),
+                              border: Border.all(color: ink, width: 1.5),
+                            ),
+                            child: Icon(Icons.close, size: 14, color: ink),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildExportOptionTile(
+                          context: context,
+                          title: 'Summary Tallies + 1D Depth Bins',
+                          subtitle: 'Outcome counts, deposited energy & X bins',
+                          fill: simColors.primaryPathSoft,
+                          onTap: () => Navigator.pop(
+                            dialogContext,
+                            SimExportDataset.summaryAnd1d,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildExportOptionTile(
+                          context: context,
+                          title: '2D Spatial Grid (X, Y)',
+                          subtitle:
+                              '${res.numBinsX}×${res.numBinsY} cells with cm bounds & MeV',
+                          fill: colorScheme.surfaceContainerHighest,
+                          onTap: () => Navigator.pop(
+                            dialogContext,
+                            SimExportDataset.grid2d,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildExportOptionTile(
+                          context: context,
+                          title: '3D Voxels - Non-Zero Only (X, Y, Z)',
+                          subtitle:
+                              'Compact voxel table for active energy cells',
+                          fill: simColors.secondaryChannelSoft,
+                          onTap: () => Navigator.pop(
+                            dialogContext,
+                            SimExportDataset.voxels3dNonZero,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildExportOptionTile(
+                          context: context,
+                          title: '3D Voxels - Full Volume (X, Y, Z)',
+                          subtitle:
+                              'All ${res.numBinsX}×${res.numBinsY}×${res.numBinsZ} voxels including zeros',
+                          fill: simColors.primaryPath,
+                          onTap: () => Navigator.pop(
+                            dialogContext,
+                            SimExportDataset.voxels3dAll,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (chosen == null || !context.mounted) return;
+
+    try {
+      final savedPath = await SimCsvExporter.saveDataset(res, chosen);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Exported CSV: $savedPath')));
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('CSV export failed: $e')));
+    }
   }
 
   Widget _buildNoticeBox({
@@ -306,40 +539,10 @@ class SimulationResultsPane extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (isRunning) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: simColors.secondaryChannelSoft,
-                borderRadius: _sharpRadius,
-                border: Border.all(color: ink, width: _borderWidth),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${stageLabel.toUpperCase()}  •  $completedNeutrons / $totalNeutrons  •  ${_formatDuration(elapsed)}',
-                      style: TextStyle(
-                        color: ink,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w900,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  OutlinedButton(
-                    onPressed: (isCancelling || onCancel == null)
-                        ? null
-                        : onCancel,
-                    child: Text(isCancelling ? 'STOPPING...' : 'CANCEL'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          ResultsTallyCard(result: res),
+          ResultsTallyCard(
+            result: res,
+            onExportPressed: () => _showExportDialog(context, res),
+          ),
           const SizedBox(height: 14),
           Container(
             decoration: BoxDecoration(
