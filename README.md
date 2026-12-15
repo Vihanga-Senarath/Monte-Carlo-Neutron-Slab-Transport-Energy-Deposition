@@ -167,7 +167,11 @@ flowchart TD
 
 ## Next Steps
 
-- **Linear Algebra with Eigen:** Use Eigen where matrix, vector, or coordinate-transformation operations fit.
+1. **Step 1.1 - Cross Sections ($\sigma$), Reaction Rates & Mean Free Path (Krane Ch. 11):** Derive reaction rate $R = n\phi\sigma$ and mean free path $\lambda = 1/\Sigma_t$, then run a small script or CLI comparison checking analytical attenuation against ENDF `MF=3` values across energies.
+2. **Step 1.2 - Reaction Q-Values, Thresholds & Channel Competition (Krane Ch. 11):** Study exothermic vs. endothermic ($Q < 0$) reactions and threshold energies, then compare elastic (`MT=2`), capture (`MT=102`), inelastic, and `(n,2n)` (`MT=16`) behavior on light vs. heavy isotopes in `endf_files/`.
+3. **Step 1.3 - Coulomb Barrier Tunneling & Fusion Reactivity (Krane Ch. 14):** Work through Coulomb barrier penetration and Gamow-peak / Maxwell-averaged reactivity $\langle \sigma v \rangle(T)$, then prototype a small calculation script comparing D-T vs. D-D reactivity curves over temperature $T$.
+4. **Step 1.4 - Lawson Criterion ($n\tau T$) & Power Balance (Krane Ch. 14):** Set up plasma/reactor power balance (fusion heating vs. transport/radiation losses) and build a small Lawson / triple-product calculator to inspect ignition vs. breakeven operating points.
+5. **Step 1.5 - Neutron Detection & Diagnostics Mechanics (Krane Ch. 7):** Study indirect neutron detection (moderation, capture/conversion reactions such as $^3\text{He}$, $^{10}\text{B}$, or $^6\text{Li}$, and pulse/energy signals) and map how detector response relates to flux and energy-deposition tallies.
 
 ## Roadmap Phases
 
@@ -175,4 +179,4 @@ flowchart TD
 - **Phase 2 - Computational Engine:** Two-particle collisions, reaction rates, and Vlasov-Uehling-Uhlenbeck models (Langanke).
 - **Phase 3 - Numerical Brain:** ODE integration, Monte Carlo RNG, and finite-difference PDEs (Numerical Recipes).
 - **Phase 4 - Modern Frontier:** PINNs for Grad-Shafranov equilibrium and disruption prediction.
-- **Capstone Research:** Expand the Neutron Deposit Study across nuclides, energies, and geometries.
+- **Capstone Research:** Expand the Neutron Deposit Study across target nuclides, energies, and geometries.
