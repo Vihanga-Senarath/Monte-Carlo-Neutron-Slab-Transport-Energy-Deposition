@@ -132,16 +132,42 @@ flowchart TD
 
 ## Screenshots
 
-- ![MT=4 Exponential Depth Deposition](docs/screenshots/mt4-exponential-deposit.png)
-- ![MT=6 Mid-Slab Energy Deposition](docs/screenshots/mt6-mid-slab-bump.png)
-- ![Periodic Table Nuclide Selector](docs/screenshots/periodic-table-picker.png)
-- ![2D Spatial Energy Deposition](docs/screenshots/dashboard-2d.png)
-- ![3D View of Spatial Energy Deposition](docs/screenshots/dashboard-3d.png)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/dashboard-3d.png" alt="3D View of Spatial Energy Deposition" width="100%" /><br/>
+      <sub><b>3D View of Spatial Energy Deposition</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/export-results.png" alt="Export Simulation Results" width="100%" /><br/>
+      <sub><b>Export Simulation Results</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/mt4-exponential-deposit.png" alt="MT=4 Exponential Depth Deposition" width="100%" /><br/>
+      <sub><b>MT=4 Exponential Depth Deposition</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/mt6-mid-slab-bump.png" alt="MT=6 Mid-Slab Energy Deposition" width="100%" /><br/>
+      <sub><b>MT=6 Mid-Slab Energy Deposition</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/periodic-table-picker.png" alt="Periodic Table Nuclide Selector" width="100%" /><br/>
+      <sub><b>Periodic Table Nuclide Selector</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/dashboard-2d.png" alt="2D Spatial Energy Deposition" width="100%" /><br/>
+      <sub><b>2D Spatial Energy Deposition</b></sub>
+    </td>
+  </tr>
+</table>
 
 ## Next Steps
 
 - **Linear Algebra with Eigen:** Use Eigen where matrix, vector, or coordinate-transformation operations fit.
-- **Additional Export & Analysis Views:** Expand CSV/data export options and 3D cross-sectional inspection tools in the Flutter UI.
 
 ## Roadmap Phases
 
